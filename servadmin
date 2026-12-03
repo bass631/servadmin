@@ -6,7 +6,6 @@ umask 077
 export LC_ALL=C
 
 entry_file=$(readlink -f -- "${BASH_SOURCE[0]}") || exit 1
-installer=${entry_file%/*}/install.sh
 lib_dir=$(cd -- "$(dirname -- "$entry_file")/lib" && pwd -P) || exit 1
 ssh_lib=$lib_dir/ssh
 
@@ -39,7 +38,6 @@ show_info() {
 
 main() {
     local choice account command
-    local installed_command=/usr/local/bin/servadmin active_before active_after
     case ${1:-} in
         -h|--help) usage; return 0 ;;
         info)
@@ -50,7 +48,7 @@ main() {
         update|uninstall)
             command=$1
             shift
-            exec bash "$installer" "--$command" "$@"
+            exec bash "${entry_file%/*}/install.sh" "--$command" "$@"
             ;;
     esac
     (( EUID == 0 )) || { error 'Запустите скрипт через sudo или от root.'; return 1; }
@@ -72,7 +70,6 @@ main() {
         printf '\n================= servadmin =================\n'
         printf '\n===== утилита администрирования сервера =====\n'
         printf '\n=============================================\n'
-        printf ''
         printf '1. Обновить список и пакеты APT\n'
         printf '2. Полное обновление текущего выпуска\n'
         printf '3. Очистить неиспользуемые пакеты и кэш APT\n'
@@ -82,9 +79,6 @@ main() {
         printf '7. Установить публичный SSH-ключ\n'
         printf '8. Добавить пользователя\n'
         printf '9. Показать статистику сервера\n'
-        printf '10. Информация о servadmin\n'
-        printf '11. Обновить servadmin\n'
-        printf '12. Удалить servadmin\n'
         printf '0. Выход\n'
         read -r -p 'Выбор: ' choice || return 0
         case $choice in
@@ -97,22 +91,6 @@ main() {
             7) pick_user && install_key "$account" ;;
             8) add_account ;;
             9) stats ;;
-            10) show_info ;;
-            11|12)
-                command=update
-                [[ $choice != 12 ]] || command=uninstall
-                active_before=$(readlink -- "$installed_command" 2>/dev/null || true)
-                if bash "$installer" "--$command"; then
-                    active_after=$(readlink -- "$installed_command" 2>/dev/null || true)
-                    if [[ $active_before != "$active_after" ]]; then
-                        if [[ $command == update ]]; then
-                            printf 'Запустите servadmin повторно, чтобы открыть меню обновлённой версии.\n'
-                        fi
-                        return 0
-                    fi
-                fi
-                continue
-                ;;
             0) return 0 ;;
             *) error 'Введите номер пункта меню.'; continue ;;
         esac

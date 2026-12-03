@@ -10,19 +10,17 @@ lib_dir=$(cd -- "$(dirname -- "$entry_file")/lib" && pwd -P) || exit 1
 source "$lib_dir/common.sh" || exit 1
 
 usage() {
-    printf 'Использование: sudo servadmin [menu]\nИнтерактивное меню для Debian и Ubuntu с systemd.\n'
-    printf '  servadmin info               Краткое описание утилиты\n'
-    printf '  sudo servadmin update [REF]  Обновить утилиту\n'
-    printf '  sudo servadmin uninstall     Удалить утилиту\n'
-}
+    cat <<'EOF'
+Servadmin CLI Commands:
+  servadmin                 - Открыть меню управления сервером (по умолчанию)
+  servadmin menu            - Управление серверными операциями
+  servadmin info            - Показать список команд
+  servadmin update [REF]    - Проверить и установить обновление утилиты
+  servadmin uninstall       - Удалить утилиту с сервера
+  servadmin --help          - Показать справку (сокращённо: -h)
 
-show_info() {
-    printf '%s\n' 'servadmin — администрирование Debian и Ubuntu с systemd.' \
-        'В интерактивном меню можно обновить и очистить пакеты APT, настроить SSH,' \
-        'управлять пользователями, паролями и ключами, посмотреть ресурсы сервера.' \
-        'Управление сервером: sudo servadmin menu' \
-        'Обновить утилиту: sudo servadmin update [REF]' \
-        'Удалить утилиту: sudo servadmin uninstall'
+Меню, обновление и удаление запускаются через sudo или от root.
+EOF
 }
 
 main() {
@@ -32,7 +30,7 @@ main() {
         menu) shift ;;
         info)
             (( $# == 1 )) || { usage >&2; return 2; }
-            show_info
+            usage
             return 0
             ;;
         update|uninstall)

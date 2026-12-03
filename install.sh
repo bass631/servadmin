@@ -197,7 +197,10 @@ install_release() {
     mv -Tf -- "$link_dir/servadmin" "$link"
 
     previous_release=''
-    log INFO "Установлено в $release_dir. Для запуска: sudo servadmin" '✓'
+    log INFO "Установлено в $release_dir." '✓'
+    if ! "$link" info; then
+        log WARN 'Не удалось вывести справку. Откройте меню командой sudo servadmin.'
+    fi
 }
 
 main() {

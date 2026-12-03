@@ -11,7 +11,7 @@ set_password() {
             [[ ${#password} == 32 ]] || return 1
             password="Aa1!$password"
             printf '%s:%s\n' "$user" "$password" | chpasswd || return 1
-            printf 'Новый пароль для %s: %s\n' "$user" "$password"
+            printf 'Новый пароль для %s установлен: %s\n' "$user" "$password"
             ;;
         0) return "$operation_cancelled" ;;
         *) error 'Неизвестный вариант.'; return 1 ;;

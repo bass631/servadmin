@@ -21,7 +21,7 @@ validate_ssh_configuration() {
 }
 
 apply_ssh_change() (
-    local action=$1 port=${2:-} previous=${3:-} mode backup unit answer
+    local action=$1 port=${2:-} previous=${3:-} mode backup unit answer endpoints
     mkdir -p -- "$state_dir" || return 1
     exec 8>"$state_dir/lock" || return 1
     flock -n 8 || { error 'Выполняется другое изменение SSH.'; return 1; }
@@ -63,16 +63,24 @@ apply_ssh_change() (
         printf 'Войдите по ключу с отключёнными PasswordAuthentication и KbdInteractiveAuthentication на клиенте.\n'
     fi
     printf 'Подтвердите изменение после проверки входа и нужных прав. На ответ есть 120 секунд.\n'
-    read -r -t 120 -p 'Введите ДА для сохранения (Enter для отката): ' answer || answer=''
+    read -r -t 120 -p 'Введите ДА или YES для сохранения (Enter для отката): ' answer || answer=''
     flock 8 || return 1
     if [[ ! -f $state_dir/pending || $(<"$state_dir/pending") != "$backup" ]]; then
         error 'Изменение уже отменено таймером.'
         return "$operation_cancelled"
     fi
-    if [[ $answer == ДА ]]; then
+    if [[ $answer == ДА || $answer == YES ]]; then
+        if [[ $action == port ]] && ! endpoints=$(validate_ssh_listeners "$port" "$previous"); then
+            error "Итоговая проверка слушающих сокетов SSH не подтвердила порт $port. Восстанавливаю прежние настройки."
+            rollback_ssh "$backup" && systemctl stop "$unit.timer"
+            return 1
+        fi
         rm -f -- "$state_dir/pending" || return 1
         systemctl stop "$unit.timer" || error 'Таймер уже завершился или не остановлен. Изменение сохранено.'
         printf 'Настройки сохранены. Резервная копия: %s/original\n' "$backup"
+        if [[ $action == port ]]; then
+            log_ssh_listeners "$port" "$endpoints"
+        fi
     else
         rollback_ssh "$backup" && systemctl stop "$unit.timer" || return 1
         return "$operation_cancelled"

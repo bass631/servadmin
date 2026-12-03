@@ -48,7 +48,8 @@ run_server_operation() {
 }
 
 server_menu() {
-    local choice command
+    local choice selection command
+    local -a selections
     [[ -r /etc/os-release ]] || return 1
     . /etc/os-release
     case ${ID:-} in
@@ -73,19 +74,27 @@ server_menu() {
         printf '8. Добавить пользователя\n'
         printf '9. Показать статистику сервера\n'
         printf '0. Выход\n'
-        read -r -p 'Выбор: ' choice || return 0
-        case $choice in
-            1) run_server_operation 'обновление пакетов APT' upgrade_packages ;;
-            2) run_server_operation 'полное обновление системы' upgrade_system ;;
-            3) run_server_operation 'очистка APT' clean_apt ;;
-            4) run_server_operation 'смена SSH-порта' change_ssh_port ;;
-            5) run_server_operation 'смена пароля' change_user_password ;;
-            6) run_server_operation 'отключение парольного входа по SSH' disable_ssh_password_auth ;;
-            7) run_server_operation 'установка SSH-ключа' install_user_key ;;
-            8) run_server_operation 'добавление пользователя' add_account ;;
-            9) run_server_operation 'сбор статистики сервера' stats ;;
-            0) return 0 ;;
-            *) error 'Введите номер пункта меню.'; continue ;;
-        esac
+        read -r -p 'Выбор (один номер или несколько через запятую): ' choice || return 0
+        choice=${choice//[[:blank:]]/}
+        [[ $choice != 0 ]] || return 0
+        if [[ ! $choice =~ ^[1-9](,[1-9])*$ ]]; then
+            error 'Введите номера от 1 до 9 через запятую, например 1, 5, 9. Для выхода введите 0 отдельно.'
+            continue
+        fi
+
+        IFS=, read -r -a selections <<< "$choice"
+        for selection in "${selections[@]}"; do
+            case $selection in
+                1) run_server_operation 'обновление пакетов APT' upgrade_packages ;;
+                2) run_server_operation 'полное обновление системы' upgrade_system ;;
+                3) run_server_operation 'очистка APT' clean_apt ;;
+                4) run_server_operation 'смена SSH-порта' change_ssh_port ;;
+                5) run_server_operation 'смена пароля' change_user_password ;;
+                6) run_server_operation 'отключение парольного входа по SSH' disable_ssh_password_auth ;;
+                7) run_server_operation 'установка SSH-ключа' install_user_key ;;
+                8) run_server_operation 'добавление пользователя' add_account ;;
+                9) run_server_operation 'сбор статистики сервера' stats ;;
+            esac
+        done
     done
 }

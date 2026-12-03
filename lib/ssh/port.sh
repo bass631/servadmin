@@ -25,7 +25,7 @@ ssh_listen_endpoints() {
 
 log_ssh_listeners() {
     local port=$1 endpoints=$2
-    log_server_status INFO "SSH фактически слушает TCP-порт $port (${endpoints//$'\n'/, })."
+    log_server_status INFO "SSH слушает TCP-порт $port (${endpoints//$'\n'/, })."
 }
 
 validate_ssh_port() {

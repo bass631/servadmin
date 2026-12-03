@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 directory, backup = map(Path, sys.argv[1:3])
-action, port = sys.argv[3:]
+action, value = sys.argv[3:]
 main = directory / "sshd_config"
 allowed_includes = {"sshd_config.d/*.conf", str(directory / "sshd_config.d/*.conf")}
 password_options = {"passwordauthentication", "kbdinteractiveauthentication",
@@ -41,12 +41,18 @@ try:
         # Удаляем предыдущую строку скрипта, чтобы повторные смены порта не копили строки.
         content = re.sub(r"^# server-admin: прежняя настройка Port [0-9]+ # server-admin\r?\n",
                          "", content, flags=re.MULTILINE)
-        content = f"Port {port} # server-admin\n" + content
+        content = f"Port {value} # server-admin\n" + content
     else:
-        for option in ("KbdInteractiveAuthentication", "PasswordAuthentication"):
-            line = f"{option} no # server-admin\n"
-            content = line + re.sub("^" + re.escape(line), "", content, count=1,
-                                    flags=re.MULTILINE)
+        if action != "password" or value not in {"yes", "no"}:
+            raise ValueError("Недопустимый режим SSH")
+        settings = {"PasswordAuthentication": value}
+        if value == "no":
+            settings["KbdInteractiveAuthentication"] = "no"
+        for option, state in settings.items():
+            managed = rf"^{option} (?:yes|no) # server-admin\r?\n"
+            content = f"{option} {state} # server-admin\n" + re.sub(
+                managed, "", content, flags=re.MULTILINE
+            )
 
     files = [(main, original, content)]
     if includes:

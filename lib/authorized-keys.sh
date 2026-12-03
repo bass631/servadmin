@@ -45,3 +45,84 @@ install_user_key() {
     local account
     pick_user && install_key "$account"
 }
+
+remove_user_key() {
+    local account
+    pick_user || return $?
+
+    runuser -u "$account" -- bash -c '
+        set -euo pipefail
+        umask 077
+        cancelled=$1
+        command -v ssh-keygen >/dev/null || { printf "%s\n" "Не найдена команда ssh-keygen." >&2; exit 1; }
+        cd -- "$HOME"
+        [[ ! -L .ssh ]] || { printf "%s\n" "Каталог ~/.ssh является символической ссылкой." >&2; exit 1; }
+        if [[ ! -e .ssh ]]; then
+            printf "%s\n" "В ~/.ssh/authorized_keys нет ключей."
+            exit 0
+        fi
+        cd -- .ssh
+        exec 9<.
+        flock 9
+        file=authorized_keys
+        [[ ! -L $file && ( ! -e $file || -f $file ) ]] ||
+            { printf "%s\n" "Ожидается обычный файл ~/.ssh/authorized_keys." >&2; exit 1; }
+        if [[ ! -s $file ]]; then
+            printf "%s\n" "В ~/.ssh/authorized_keys нет ключей."
+            exit 0
+        fi
+
+        snapshot=$(mktemp .authorized_keys.XXXXXX)
+        temporary=
+        trap '\''rm -f -- "$snapshot" "$temporary"'\'' EXIT
+        cat -- "$file" > "$snapshot"
+        declare -a fingerprints=() line_keys=() deletions=()
+        declare -A listed=()
+        line_number=0
+        while IFS= read -r line || [[ -n $line ]]; do
+            ((++line_number))
+            [[ ! $line =~ ^[[:space:]]*(#|$) ]] || continue
+            info=$(printf "%s\n" "$line" | ssh-keygen -l -E sha256 -f /dev/stdin 2>/dev/null) || continue
+            read -r _ fingerprint _ <<< "$info"
+            [[ $fingerprint =~ ^SHA256:[a-zA-Z0-9+/]+$ ]] || continue
+            line_keys[$line_number]=$fingerprint
+            if [[ ! ${listed[$fingerprint]+yes} ]]; then
+                listed[$fingerprint]=1
+                fingerprints+=("$fingerprint")
+                printf "%d. %s\n" "${#fingerprints[@]}" "$fingerprint"
+            fi
+        done < "$snapshot"
+
+        count=${#fingerprints[@]}
+        if (( count == 0 )); then
+            printf "%s\n" "В ~/.ssh/authorized_keys нет распознанных ключей."
+            exit 0
+        fi
+        read -r -p "Номер ключа для удаления (0 — отмена): " selection || exit "$cancelled"
+        [[ $selection != 0 ]] || exit "$cancelled"
+        if [[ ! $selection =~ ^[1-9][0-9]*$ || ${#selection} -gt ${#count} ]] || (( selection > count )); then
+            printf "%s\n" "Некорректный номер ключа." >&2
+            exit 1
+        fi
+        fingerprint=${fingerprints[selection-1]}
+        read -r -p "Удалить ключ $fingerprint? [y/N] " answer || exit "$cancelled"
+        case $answer in
+            y|Y|да|Да|ДА) ;;
+            *) exit "$cancelled" ;;
+        esac
+
+        for line_number in "${!line_keys[@]}"; do
+            if [[ ${line_keys[$line_number]} == "$fingerprint" ]]; then
+                deletions+=(-e "${line_number}d")
+            fi
+        done
+        temporary=$(mktemp .authorized_keys.XXXXXX)
+        sed "${deletions[@]}" -- "$snapshot" > "$temporary"
+        if [[ -L $file || ! -f $file ]] || ! cmp -s -- "$snapshot" "$file"; then
+            printf "%s\n" "Файл authorized_keys изменился. Откройте список ключей заново." >&2
+            exit 1
+        fi
+        mv -Tf -- "$temporary" "$file"
+        printf "Удалён ключ %s.\n" "$fingerprint"
+    ' bash "$operation_cancelled"
+}

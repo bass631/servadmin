@@ -47,6 +47,38 @@ run_server_operation() {
     esac
 }
 
+ssh_password_menu() {
+    local choice
+    while true; do
+        printf '\n=== Вход в SSH по паролю ===\n'
+        printf '1. Отключить\n2. Включить\n0. Назад\n'
+        read -r -p 'Выбор: ' choice || return 0
+        case $choice in
+            1) run_server_operation 'отключение парольного входа по SSH' change_ssh_password_auth no ;;
+            2) run_server_operation 'включение парольного входа по SSH' change_ssh_password_auth yes ;;
+            0) return 0 ;;
+            *) error 'Введите 1, 2 или 0.'; continue ;;
+        esac
+        return 0
+    done
+}
+
+ssh_key_menu() {
+    local choice
+    while true; do
+        printf '\n=== Публичный SSH-ключ ===\n'
+        printf '1. Установить\n2. Удалить\n0. Назад\n'
+        read -r -p 'Выбор: ' choice || return 0
+        case $choice in
+            1) run_server_operation 'установка SSH-ключа' install_user_key ;;
+            2) run_server_operation 'удаление SSH-ключа' remove_user_key ;;
+            0) return 0 ;;
+            *) error 'Введите 1, 2 или 0.'; continue ;;
+        esac
+        return 0
+    done
+}
+
 server_menu() {
     local choice selection command
     local -a selections
@@ -69,8 +101,8 @@ server_menu() {
         printf '3. Очистить неиспользуемые пакеты и кэш APT\n'
         printf '4. Изменить порт SSH\n'
         printf '5. Изменить пароль пользователя\n'
-        printf '6. Отключить вход в SSH по паролю\n'
-        printf '7. Установить публичный SSH-ключ\n'
+        printf '6. Вход в SSH по паролю\n'
+        printf '7. Публичный SSH-ключ\n'
         printf '8. Добавить пользователя\n'
         printf '9. Показать статистику сервера\n'
         printf '0. Выход\n'
@@ -90,8 +122,8 @@ server_menu() {
                 3) run_server_operation 'очистка APT' clean_apt ;;
                 4) run_server_operation 'смена SSH-порта' change_ssh_port ;;
                 5) run_server_operation 'смена пароля' change_user_password ;;
-                6) run_server_operation 'отключение парольного входа по SSH' disable_ssh_password_auth ;;
-                7) run_server_operation 'установка SSH-ключа' install_user_key ;;
+                6) ssh_password_menu ;;
+                7) ssh_key_menu ;;
                 8) run_server_operation 'добавление пользователя' add_account ;;
                 9) run_server_operation 'сбор статистики сервера' stats ;;
             esac

@@ -16,12 +16,12 @@ validate_ssh_configuration() {
     sshd -t || return 1
     case $1 in
         port) validate_ssh_port "$2" ;;
-        password) validate_password_auth_disabled ;;
+        password) validate_ssh_password_auth "$2" ;;
     esac
 }
 
 apply_ssh_change() (
-    local action=$1 port=${2:-} previous=${3:-} mode backup unit answer endpoints
+    local action=$1 value=$2 previous=${3:-} mode backup unit answer endpoints
     mkdir -p -- "$state_dir" || return 1
     exec 8>"$state_dir/lock" || return 1
     flock -n 8 || { error 'Выполняется другое изменение SSH.'; return 1; }
@@ -37,7 +37,7 @@ apply_ssh_change() (
 
     backup=$(mktemp -d "$backup_root/server-admin-ssh.XXXXXX") || return 1
     unit="server-admin-ssh-rollback-${backup##*.}"
-    python3 "$ssh_lib/config.py" "$ssh_dir" "$backup" "$action" "$port" || return 1
+    python3 "$ssh_lib/config.py" "$ssh_dir" "$backup" "$action" "$value" || return 1
     cp -- "$ssh_lib/rollback.sh" "$ssh_lib/runtime.sh" "$backup/" &&
     printf '%s %s %s\n' "$mode" "$action" "$unit" > "$backup/transaction" || return 1
     printf '%s\n' "$backup" > "$state_dir/pending" || return 1
@@ -47,9 +47,9 @@ apply_ssh_change() (
         return 1
     fi
 
-    if ! write_ssh_files "$backup" candidate || ! validate_ssh_configuration "$action" "$port" ||
+    if ! write_ssh_files "$backup" candidate || ! validate_ssh_configuration "$action" "$value" ||
        ! reload_ssh "$mode" "$action" ||
-       { [[ $action == port ]] && ! wait_for_ssh_port "$port" "$previous"; }; then
+       { [[ $action == port ]] && ! wait_for_ssh_port "$value" "$previous"; }; then
         error 'Не удалось применить или проверить настройки SSH.'
         rollback_ssh "$backup" && systemctl stop "$unit.timer"
         return 1
@@ -58,7 +58,9 @@ apply_ssh_change() (
     flock -u 8 || return 1
     printf '\nВ отдельном терминале откройте новое SSH-подключение. Текущий сеанс оставьте открытым.\n'
     if [[ $action == port ]]; then
-        printf 'Команда с вашего компьютера: ssh -p %s пользователь@сервер\n' "$port"
+        printf 'Команда с вашего компьютера: ssh -p %s пользователь@сервер\n' "$value"
+    elif [[ $value == yes ]]; then
+        printf 'Проверьте вход по паролю с вашего компьютера: ssh -o PreferredAuthentications=password -o PubkeyAuthentication=no -p ПОРТ пользователь@сервер\n'
     else
         printf 'Войдите по ключу с отключёнными PasswordAuthentication и KbdInteractiveAuthentication на клиенте.\n'
     fi
@@ -70,8 +72,8 @@ apply_ssh_change() (
         return "$operation_cancelled"
     fi
     if [[ $answer == ДА || $answer == YES ]]; then
-        if [[ $action == port ]] && ! endpoints=$(validate_ssh_listeners "$port" "$previous"); then
-            error "Итоговая проверка слушающих сокетов SSH не подтвердила порт $port. Восстанавливаю прежние настройки."
+        if [[ $action == port ]] && ! endpoints=$(validate_ssh_listeners "$value" "$previous"); then
+            error "Итоговая проверка слушающих сокетов SSH не подтвердила порт $value. Восстанавливаю прежние настройки."
             rollback_ssh "$backup" && systemctl stop "$unit.timer"
             return 1
         fi
@@ -79,7 +81,7 @@ apply_ssh_change() (
         systemctl stop "$unit.timer" || error 'Таймер уже завершился или не остановлен. Изменение сохранено.'
         printf 'Настройки сохранены. Резервная копия: %s/original\n' "$backup"
         if [[ $action == port ]]; then
-            log_ssh_listeners "$port" "$endpoints"
+            log_ssh_listeners "$value" "$endpoints"
         fi
     else
         rollback_ssh "$backup" && systemctl stop "$unit.timer" || return 1

@@ -22,12 +22,34 @@ source "$ssh_lib/password-auth.sh" || exit 1
 
 usage() {
     printf 'Использование: sudo ./servadmin\nИнтерактивное меню для Debian и Ubuntu с systemd.\n'
+    printf '  servadmin info               Краткое описание утилиты\n'
+    printf '  sudo servadmin update [REF]  Обновить утилиту\n'
+    printf '  sudo servadmin uninstall     Удалить утилиту\n'
+}
+
+show_info() {
+    printf '%s\n' 'servadmin — администрирование Debian и Ubuntu с systemd.' \
+        'В интерактивном меню можно обновить и очистить пакеты APT, настроить SSH,' \
+        'управлять пользователями, паролями и ключами, посмотреть ресурсы сервера.' \
+        'Запуск меню: sudo servadmin' \
+        'Обновить утилиту: sudo servadmin update [REF]' \
+        'Удалить утилиту: sudo servadmin uninstall'
 }
 
 main() {
     local choice account command
     case ${1:-} in
         -h|--help) usage; return 0 ;;
+        info)
+            (( $# == 1 )) || { usage >&2; return 2; }
+            show_info
+            return 0
+            ;;
+        update|uninstall)
+            command=$1
+            shift
+            exec bash "${entry_file%/*}/install.sh" "--$command" "$@"
+            ;;
     esac
     (( EUID == 0 )) || { error 'Запустите скрипт через sudo или от root.'; return 1; }
     (( $# == 0 )) || { usage >&2; return 2; }
@@ -46,7 +68,7 @@ main() {
     while true; do
         printf '\n=============================================\n'
         printf '\n================= servadmin =================\n'
-        printf '\n========= администрирование сервера =========\n'
+        printf '\n===== утилита администрирования сервера =====\n'
         printf '\n=============================================\n'
         printf '1. Обновить список и пакеты APT\n'
         printf '2. Полное обновление текущего выпуска\n'

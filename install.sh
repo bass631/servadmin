@@ -38,6 +38,7 @@ log() {
 usage() {
     printf 'Использование: sudo bash install.sh [OWNER/REPOSITORY [REF]]\n'
     printf 'По умолчанию: %s (%s). REF — ветка, тег или SHA коммита.\n' "$default_repository" "$default_ref"
+    printf 'Дополнительные команды: --update [REF], --uninstall.\n'
 }
 
 fail() {
@@ -71,49 +72,64 @@ prepare_install_dir() {
     fi
 }
 
-main() {
-    local repository=${1:-$default_repository} ref=${2:-$default_ref} program link target url file
-    local stage='подготовка каталогов' status
-    if [[ ${1:-} == --help || ${1:-} == -h ]]; then
-        usage
+managed_release() {
+    local directory=$1
+    [[ $directory == "$install_dir/releases/"* &&
+       ${directory#"$install_dir/releases/"} =~ ^[a-zA-Z0-9]{8}$ ]]
+}
+
+confirm() {
+    local answer
+    printf '%s [y/N] ' "$1" >&2
+    if ! read -r answer; then
+        printf '\n' >&2
+        return 1
+    fi
+    [[ -t 0 ]] || printf '\n' >&2
+    case $answer in
+        y|Y|yes|YES|да|Да|ДА) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+uninstall_releases() {
+    local link=$1 target=$2 directory
+    local -a releases=()
+    for directory in "$install_dir"/releases/*; do
+        managed_release "$directory" || continue
+        [[ -d $directory && ! -L $directory && -f $directory/servadmin ]] || continue
+        releases+=("$directory")
+    done
+    if [[ -z $target && ${#releases[@]} == 0 ]]; then
+        log INFO 'servadmin уже удалён.' '✓'
         return 0
     fi
-    if (( $# > 2 )) || [[ -z $repository ]]; then
-        usage >&2
-        fail 'Укажите не более двух аргументов: репозиторий и версию.' 2
+    if ! confirm 'Удалить команду servadmin и все установленные релизы?'; then
+        log WARN 'Удаление отменено.'
+        return 0
     fi
+
+    if [[ -n $target ]]; then
+        log INFO "Удаляю команду $link."
+        rm -- "$link"
+    fi
+
+    for directory in "${releases[@]}"; do
+        log INFO "Удаляю релиз ${directory##*/}."
+        rm -rf -- "$directory"
+    done
+    log INFO 'servadmin удалён.' '✓'
+}
+
+install_release() {
+    local repository=$1 ref=$2 link=$3 installed_dir=$4 installed_ref=$5
+    local url file stage diff_status
     [[ $repository =~ ^[a-zA-Z0-9][a-zA-Z0-9-]*/[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ ]] ||
         fail 'Укажите репозиторий в формате OWNER/REPOSITORY.'
     [[ $ref =~ ^[a-zA-Z0-9_][a-zA-Z0-9_./-]*$ && $ref != *..* ]] ||
         fail 'Недопустимая ветка, тег или SHA коммита.'
-    (( EUID == 0 )) || fail 'Запустите установщик через sudo или от root.'
-
-    for program in curl tar flock readlink; do
-        command -v "$program" >/dev/null || fail "Не найдена команда $program."
-    done
-
-    trap 'status=$?; if (( BASH_SUBSHELL == 0 )); then fail "Этап «$stage» завершился ошибкой (код $status)." "$status"; fi' ERR
     log INFO "Готовлю установку $repository ($ref)."
-    prepare_install_dir "$install_dir"
-    prepare_install_dir "$install_dir/releases"
-    mkdir -p -- "$bin_dir"
-    exec 9>"$install_dir/install.lock"
-    flock 9
-    link=$bin_dir/servadmin
-    if [[ -L $link ]]; then
-        target=$(readlink -- "$link")
-        [[ $target == "$install_dir/releases/"*/servadmin ]] ||
-            fail "Путь $link занят другой символической ссылкой."
-        if [[ -x $target ]]; then
-            previous_release=$target
-            log INFO 'Обновляю установленный servadmin.'
-        else
-            log WARN 'Текущая ссылка servadmin ведёт на недоступный релиз.'
-        fi
-    elif [[ -e $link ]]; then
-        fail "Путь $link уже занят."
-    fi
-
+    stage='подготовка временного каталога'
     trap cleanup EXIT
     work_dir=$(mktemp -d "$install_dir/.install.XXXXXXXX")
     mkdir -- "$work_dir/repository"
@@ -134,7 +150,7 @@ main() {
         [[ -d $work_dir/repository/$file && ! -L $work_dir/repository/$file ]] ||
             fail "В архиве отсутствует обычный каталог $file."
     done
-    for file in servadmin lib/{common,apt,password,authorized-keys,users,stats}.sh \
+    for file in install.sh servadmin lib/{common,apt,password,authorized-keys,users,stats}.sh \
                 lib/ssh/{runtime,transaction,port,password-auth,rollback}.sh lib/ssh/config.py; do
         [[ -f $work_dir/repository/$file && ! -L $work_dir/repository/$file ]] ||
             fail "Файл $file отсутствует в архиве или является символической ссылкой."
@@ -143,6 +159,34 @@ main() {
         fi
     done
     chmod +x -- "$work_dir/repository/servadmin"
+
+    if [[ -n $installed_dir ]]; then
+        stage='сравнение релизов'
+        log INFO 'Сравниваю архив с установленным релизом.'
+        if [[ -d $installed_dir ]]; then
+            if diff -qr --no-dereference --exclude=.servadmin-source -- \
+                "$installed_dir" "$work_dir/repository" >/dev/null; then
+                if [[ $ref == "$installed_ref" ]]; then
+                    log INFO 'Уже установлена актуальная версия.' '✓'
+                    return 0
+                fi
+                log INFO "Файлы совпадают. Источник обновлений изменится с $installed_ref на $ref."
+            else
+                diff_status=$?
+                (( diff_status == 1 )) || fail 'Не удалось сравнить релизы.' "$diff_status"
+                log INFO "Доступно обновление из $repository ($ref)."
+            fi
+        else
+            log INFO "Доступен архив для восстановления из $repository ($ref)."
+        fi
+        if ! confirm 'Установить обновление?'; then
+            log WARN 'Обновление отменено.'
+            return 0
+        fi
+    fi
+
+    printf '%s %s\n' "$repository" "$ref" > "$work_dir/source"
+    mv -Tf -- "$work_dir/source" "$work_dir/repository/.servadmin-source"
 
     stage='установка команды servadmin'
     log INFO 'Устанавливаю команду servadmin.'
@@ -154,6 +198,93 @@ main() {
 
     previous_release=''
     log INFO "Установлено в $release_dir. Для запуска: sudo servadmin" '✓'
+}
+
+main() {
+    local operation=install repository=$default_repository ref=$default_ref requested_ref=''
+    local installed_dir='' installed_ref=''
+    local program link=$bin_dir/servadmin target='' source_file stage='подготовка каталогов' status
+    case ${1:-} in
+        -h|--help) usage; return 0 ;;
+        --update)
+            shift
+            operation=update
+            (( $# <= 1 )) || fail 'Для обновления можно указать одну ветку, тег или SHA.' 2
+            requested_ref=${1:-}
+            ;;
+        --uninstall)
+            shift
+            operation=uninstall
+            (( $# == 0 )) || fail 'Удаление запускается без аргументов.' 2
+            ;;
+        *)
+            (( $# <= 2 )) || fail 'Укажите не более двух аргументов: репозиторий и версию.' 2
+            repository=${1:-$repository}
+            ref=${2:-$ref}
+            ;;
+    esac
+    (( EUID == 0 )) || fail 'Запустите команду через sudo или от root.'
+
+    local -a required=(flock readlink)
+    if [[ $operation != uninstall ]]; then
+        required+=(curl tar)
+    fi
+    if [[ $operation == update ]]; then
+        required+=(diff)
+    fi
+    for program in "${required[@]}"; do
+        command -v "$program" >/dev/null || fail "Не найдена команда $program."
+    done
+
+    trap '
+        status=$?
+        if (( BASH_SUBSHELL == 0 )); then
+            fail "Этап «$stage» завершился ошибкой (код $status)." "$status"
+        fi
+    ' ERR
+    if [[ $operation == uninstall && ! -e $install_dir && ! -L $install_dir &&
+          ! -e $link && ! -L $link ]]; then
+        log INFO 'servadmin уже удалён.' '✓'
+        return 0
+    fi
+    prepare_install_dir "$install_dir"
+    prepare_install_dir "$install_dir/releases"
+    if [[ $operation != uninstall ]]; then
+        mkdir -p -- "$bin_dir"
+    fi
+    exec 9>"$install_dir/install.lock"
+    flock 9
+    if [[ -L $link ]]; then
+        target=$(readlink -- "$link")
+        [[ $target == */servadmin && ! -L ${target%/*} ]] && managed_release "${target%/*}" ||
+            fail "Путь $link занят другой символической ссылкой."
+    elif [[ -e $link ]]; then
+        fail "Путь $link уже занят."
+    fi
+
+    if [[ $operation == uninstall ]]; then
+        stage='удаление servadmin'
+        uninstall_releases "$link" "$target"
+        return
+    fi
+    if [[ -n $target ]]; then
+        if [[ -x $target ]]; then
+            previous_release=$target
+        else
+            log WARN 'Текущая ссылка servadmin ведёт на недоступный релиз.'
+        fi
+    fi
+    if [[ $operation == update ]]; then
+        [[ -n $target ]] || fail 'Сначала установите servadmin через install.sh.'
+        installed_dir=${target%/*}
+        source_file=$installed_dir/.servadmin-source
+        if [[ -f $source_file && ! -L $source_file ]]; then
+            read -r repository ref < "$source_file" || fail 'Не удалось прочитать источник установленного релиза.'
+        fi
+        installed_ref=$ref
+        ref=${requested_ref:-$ref}
+    fi
+    install_release "$repository" "$ref" "$link" "$installed_dir" "$installed_ref"
 }
 
 main "$@"

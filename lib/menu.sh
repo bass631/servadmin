@@ -47,6 +47,40 @@ run_server_operation() {
     esac
 }
 
+system_update_menu() {
+    local choice
+    while true; do
+        printf '\n=== Обновление системы ===\n'
+        printf '1. Обновить список и пакеты APT\n'
+        printf '2. Полное обновление текущего выпуска\n'
+        printf '0. Назад\n'
+        read -r -p 'Выбор: ' choice || return 0
+        case $choice in
+            1) run_server_operation 'обновление пакетов APT' upgrade_packages ;;
+            2) run_server_operation 'полное обновление системы' upgrade_system ;;
+            0) return 0 ;;
+            *) error 'Введите 1, 2 или 0.'; continue ;;
+        esac
+        return 0
+    done
+}
+
+system_cleanup_menu() {
+    local choice
+    while true; do
+        printf '\n=== Очистка системы ===\n'
+        printf '1. Очистить неиспользуемые пакеты и кэш APT\n'
+        printf '0. Назад\n'
+        read -r -p 'Выбор: ' choice || return 0
+        case $choice in
+            1) run_server_operation 'очистка APT' clean_apt ;;
+            0) return 0 ;;
+            *) error 'Введите 1 или 0.'; continue ;;
+        esac
+        return 0
+    done
+}
+
 ssh_password_menu() {
     local choice
     while true; do
@@ -96,30 +130,28 @@ server_menu() {
 
     while true; do
         printf '\n=== servadmin — управление сервером ===\n'
-        printf '1. Обновить список и пакеты APT\n'
-        printf '2. Полное обновление текущего выпуска\n'
-        printf '3. Очистить неиспользуемые пакеты и кэш APT\n'
+        printf '1. Обновление системы\n'
+        printf '3. Очистка системы\n'
         printf '4. Изменить порт SSH\n'
         printf '5. Изменить пароль пользователя\n'
         printf '6. Вход в SSH по паролю\n'
         printf '7. Публичный SSH-ключ\n'
         printf '8. Добавить пользователя\n'
-        printf '9. Показать статистику сервера\n'
+        printf '9. Статистика сервера\n'
         printf '0. Выход\n'
         read -r -p 'Выбор (один номер или несколько через запятую): ' choice || return 0
         choice=${choice//[[:blank:]]/}
         [[ $choice != 0 ]] || return 0
-        if [[ ! $choice =~ ^[1-9](,[1-9])*$ ]]; then
-            error 'Введите номера от 1 до 9 через запятую, например 1, 5, 9. Для выхода введите 0 отдельно.'
+        if [[ ! $choice =~ ^[13-9](,[13-9])*$ ]]; then
+            error 'Введите номера из основного меню через запятую, например 1, 5, 9. Для выхода введите 0 отдельно.'
             continue
         fi
 
         IFS=, read -r -a selections <<< "$choice"
         for selection in "${selections[@]}"; do
             case $selection in
-                1) run_server_operation 'обновление пакетов APT' upgrade_packages ;;
-                2) run_server_operation 'полное обновление системы' upgrade_system ;;
-                3) run_server_operation 'очистка APT' clean_apt ;;
+                1) system_update_menu ;;
+                3) system_cleanup_menu ;;
                 4) run_server_operation 'смена SSH-порта' change_ssh_port ;;
                 5) run_server_operation 'смена пароля' change_user_password ;;
                 6) ssh_password_menu ;;

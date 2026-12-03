@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+
+pick_user() {
+    local default=${SUDO_USER:-root}
+    read -r -p "Имя пользователя [$default]: " account || return 1
+    account=${account:-$default}
+    if [[ ! $account =~ ^[a-zA-Z_][a-zA-Z0-9_.-]*[$]?$ ]] || ! getent passwd "$account" >/dev/null; then
+        error 'Пользователь не найден или имя недопустимо.'
+        return 1
+    fi
+}
+
+add_account() {
+    local user method
+    read -r -p 'Имя нового пользователя: ' user || return 1
+    if [[ ! $user =~ ^[a-z_][a-z0-9_-]{0,30}$ ]] || getent passwd "$user" >/dev/null; then
+        error 'Имя уже занято или недопустимо. Пример: operator.'
+        return 1
+    fi
+    printf '1. Задать пароль\n2. Установить публичный SSH-ключ\n3. Оставить пароль заблокированным\n0. Отмена\n'
+    read -r -p 'Выбор: ' method || return 1
+    case $method in
+        0) return 0 ;;
+        1|2|3) ;;
+        *) error 'Неизвестный вариант.'; return 1 ;;
+    esac
+    adduser --disabled-password --gecos "" "$user" || return 1
+    case $method in
+        1) set_password "$user" || return 1 ;;
+        2) install_key "$user" || return 1 ;;
+    esac
+    if confirm "Добавить $user в группу sudo?"; then
+        command -v sudo >/dev/null && getent group sudo >/dev/null || {
+            error 'Для выдачи прав установите sudo и проверьте наличие группы sudo.'
+            return 1
+        }
+        usermod -aG sudo -- "$user" || return 1
+        printf 'Если sudo запрашивает пароль, задайте его через пункт 5.\n'
+    fi
+}

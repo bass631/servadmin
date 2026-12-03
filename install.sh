@@ -4,8 +4,8 @@ set -euo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 umask 022
 
-# Задайте OWNER/REPOSITORY здесь, чтобы запускать установку без аргументов.
-default_repository=''
+default_repository='bass631/servadmin'
+default_ref='develop'
 install_dir=/opt/servadmin
 bin_dir=/usr/local/bin
 work_dir=''
@@ -13,8 +13,8 @@ link_dir=''
 release_dir=''
 
 usage() {
-    printf 'Использование: sudo bash install.sh OWNER/REPOSITORY [REF]\n'
-    printf 'REF — ветка, тег или SHA коммита. По умолчанию: main.\n'
+    printf 'Использование: sudo bash install.sh [OWNER/REPOSITORY [REF]]\n'
+    printf 'По умолчанию: %s (%s). REF — ветка, тег или SHA коммита.\n' "$default_repository" "$default_ref"
 }
 
 fail() {
@@ -45,7 +45,7 @@ prepare_install_dir() {
 }
 
 main() {
-    local repository=${1:-$default_repository} ref=${2:-main} program link target url file
+    local repository=${1:-$default_repository} ref=${2:-$default_ref} program link target url file
     if [[ ${1:-} == --help || ${1:-} == -h ]]; then
         usage
         return 0

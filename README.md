@@ -4,21 +4,21 @@
 
 ## Загрузка с GitHub
 
-Поместите `install.sh`, `servadmin`, каталог `lib/` и этот README в корень публичного репозитория. На новом сервере подставьте владельца и имя репозитория в обоих местах и выполните:
+На новом сервере выполните команду от `root`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/bass631/servadmin/main/install.sh | sudo bash -s -- OWNER/REPOSITORY
+curl -fsSL https://raw.githubusercontent.com/bass631/servadmin/develop/install.sh | bash -s
 ```
 
 Установщик скачивает архив репозитория целиком, размещает его в `/opt/servadmin/releases/` и добавляет команду `servadmin` в `/usr/local/bin`. Запустите меню командой `sudo servadmin`. Повторный запуск установщика переключает команду на новый релиз после проверки файлов. Предыдущие релизы остаются в `/opt/servadmin/releases/`.
 
-По умолчанию загружается ветка `main`. Для установки конкретной версии используйте тег или SHA коммита в ссылке и передайте его вторым аргументом после `OWNER/REPOSITORY`. Чтобы запускать команду без аргументов, задайте `default_repository='OWNER/REPOSITORY'` в `install.sh` перед публикацией.
+Из-под обычного пользователя используйте `sudo bash -s`. Установщик по умолчанию скачивает ветку `develop` репозитория `bass631/servadmin`. Для установки конкретной версии укажите тег или SHA коммита в ссылке и добавьте аргументы `-- bass631/servadmin REF` к команде `bash -s`, подставив то же значение вместо `REF`.
 
 ### Запуск из загруженного репозитория
 
 ```bash
-git clone https://github.com/bass631/servadmin.git
-cd REPOSITORY
+git clone --branch develop https://github.com/bass631/servadmin.git
+cd servadmin
 sudo ./servadmin
 ```
 

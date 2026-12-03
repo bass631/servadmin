@@ -7,7 +7,7 @@
 Поместите `install.sh`, `servadmin`, каталог `lib/` и этот README в корень публичного репозитория. На новом сервере подставьте владельца и имя репозитория в обоих местах и выполните:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/OWNER/REPOSITORY/main/install.sh | sudo bash -s -- OWNER/REPOSITORY
+curl -fsSL https://raw.githubusercontent.com/bass631/servadmin/main/install.sh | sudo bash -s -- OWNER/REPOSITORY
 ```
 
 Установщик скачивает архив репозитория целиком, размещает его в `/opt/servadmin/releases/` и добавляет команду `servadmin` в `/usr/local/bin`. Запустите меню командой `sudo servadmin`. Повторный запуск установщика переключает команду на новый релиз после проверки файлов. Предыдущие релизы остаются в `/opt/servadmin/releases/`.
@@ -17,7 +17,7 @@ curl -fsSL https://raw.githubusercontent.com/OWNER/REPOSITORY/main/install.sh | 
 ### Запуск из загруженного репозитория
 
 ```bash
-git clone https://github.com/OWNER/REPOSITORY.git
+git clone https://github.com/bass631/servadmin.git
 cd REPOSITORY
 sudo ./servadmin
 ```

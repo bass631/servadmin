@@ -149,7 +149,7 @@ server_menu() {
     done
 
     while true; do
-        printf '\n=== servadmin — управление сервером ===\n'
+        print_servadmin_header
         printf '1. Обновление системы\n'
         printf '2. Очистка системы\n'
         printf '3. Публичный SSH-ключ\n'

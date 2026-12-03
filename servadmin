@@ -10,6 +10,7 @@ lib_dir=$(cd -- "$(dirname -- "$entry_file")/lib" && pwd -P) || exit 1
 source "$lib_dir/common.sh" || exit 1
 
 usage() {
+    print_servadmin_header
     cat <<'EOF'
 Servadmin CLI Commands:
   servadmin                 - Открыть меню управления сервером (по умолчанию)

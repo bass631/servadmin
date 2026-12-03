@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
 
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 umask 022
@@ -11,6 +11,29 @@ bin_dir=/usr/local/bin
 work_dir=''
 link_dir=''
 release_dir=''
+previous_release=''
+
+log() {
+    local level=$1 message=$2 symbol=${3:-} level_color='' symbol_color='' reset=''
+    if [[ -t 2 && ${TERM:-dumb} != dumb && -z ${NO_COLOR+x} ]]; then
+        reset=$'\033[0m'
+        case $level in
+            INFO) level_color=$'\033[36m' ;;
+            WARN) level_color=$'\033[33m' ;;
+            ERROR) level_color=$'\033[31m' ;;
+        esac
+        case $symbol in
+            '✓') symbol_color=$'\033[32m' ;;
+            '✗') symbol_color=$'\033[31m' ;;
+        esac
+    fi
+
+    printf '%s[%s]%s ' "$level_color" "$level" "$reset" >&2
+    if [[ -n $symbol ]]; then
+        printf '%s%s%s ' "$symbol_color" "$symbol" "$reset" >&2
+    fi
+    printf '%s\n' "$message" >&2
+}
 
 usage() {
     printf 'Использование: sudo bash install.sh [OWNER/REPOSITORY [REF]]\n'
@@ -18,19 +41,23 @@ usage() {
 }
 
 fail() {
-    printf 'Ошибка: %s\n' "$*" >&2
-    exit 1
+    log ERROR "$1" '✗'
+    if [[ -n $previous_release ]]; then
+        log WARN 'Предыдущая версия servadmin остаётся активной.'
+    fi
+    exit "${2:-1}"
 }
 
 cleanup() {
+    trap - ERR
     if [[ -n $link_dir ]]; then
-        rm -rf -- "$link_dir"
+        rm -rf -- "$link_dir" || log WARN "Не удалось очистить каталог $link_dir."
     fi
     if [[ -n $work_dir ]]; then
-        rm -rf -- "$work_dir"
+        rm -rf -- "$work_dir" || log WARN "Не удалось очистить каталог $work_dir."
     fi
     if [[ -n $release_dir && $(readlink -- "$bin_dir/servadmin" 2>/dev/null || true) != "$release_dir/servadmin" ]]; then
-        rm -rf -- "$release_dir"
+        rm -rf -- "$release_dir" || log WARN "Не удалось удалить незавершённый релиз $release_dir."
     fi
 }
 
@@ -46,13 +73,14 @@ prepare_install_dir() {
 
 main() {
     local repository=${1:-$default_repository} ref=${2:-$default_ref} program link target url file
+    local stage='подготовка каталогов' status
     if [[ ${1:-} == --help || ${1:-} == -h ]]; then
         usage
         return 0
     fi
     if (( $# > 2 )) || [[ -z $repository ]]; then
         usage >&2
-        return 2
+        fail 'Укажите не более двух аргументов: репозиторий и версию.' 2
     fi
     [[ $repository =~ ^[a-zA-Z0-9][a-zA-Z0-9-]*/[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ ]] ||
         fail 'Укажите репозиторий в формате OWNER/REPOSITORY.'
@@ -64,6 +92,8 @@ main() {
         command -v "$program" >/dev/null || fail "Не найдена команда $program."
     done
 
+    trap 'status=$?; if (( BASH_SUBSHELL == 0 )); then fail "Этап «$stage» завершился ошибкой (код $status)." "$status"; fi' ERR
+    log INFO "Готовлю установку $repository ($ref)."
     prepare_install_dir "$install_dir"
     prepare_install_dir "$install_dir/releases"
     mkdir -p -- "$bin_dir"
@@ -74,6 +104,12 @@ main() {
         target=$(readlink -- "$link")
         [[ $target == "$install_dir/releases/"*/servadmin ]] ||
             fail "Путь $link занят другой символической ссылкой."
+        if [[ -x $target ]]; then
+            previous_release=$target
+            log INFO 'Обновляю установленный servadmin.'
+        else
+            log WARN 'Текущая ссылка servadmin ведёт на недоступный релиз.'
+        fi
     elif [[ -e $link ]]; then
         fail "Путь $link уже занят."
     fi
@@ -83,12 +119,17 @@ main() {
     mkdir -- "$work_dir/repository"
 
     url="https://codeload.github.com/$repository/tar.gz/$ref"
-    printf 'Скачиваю %s (%s)…\n' "$repository" "$ref"
+    stage='скачивание архива'
+    log INFO 'Скачиваю архив репозитория.'
     curl -q -fsSL --retry 3 --proto '=https' --proto-redir '=https' \
         --output "$work_dir/repository.tar.gz" "$url"
+    stage='распаковка архива'
+    log INFO 'Распаковываю архив.'
     tar -xzf "$work_dir/repository.tar.gz" -C "$work_dir/repository" \
         --strip-components=1 --no-same-owner --no-same-permissions
 
+    stage='проверка файлов'
+    log INFO 'Проверяю файлы установщика и модули.'
     for file in lib lib/ssh; do
         [[ -d $work_dir/repository/$file && ! -L $work_dir/repository/$file ]] ||
             fail "В архиве отсутствует обычный каталог $file."
@@ -103,14 +144,16 @@ main() {
     done
     chmod +x -- "$work_dir/repository/servadmin"
 
-    # Подготовьте релиз целиком перед переключением команды.
+    stage='установка команды servadmin'
+    log INFO 'Устанавливаю команду servadmin.'
     release_dir="$install_dir/releases/${work_dir##*.}"
     mv -T -- "$work_dir/repository" "$release_dir"
     link_dir=$(mktemp -d "$bin_dir/.servadmin.XXXXXXXX")
     ln -s -- "$release_dir/servadmin" "$link_dir/servadmin"
     mv -Tf -- "$link_dir/servadmin" "$link"
 
-    printf 'Установлено в %s. Для запуска: sudo servadmin\n' "$release_dir"
+    previous_release=''
+    log INFO "Установлено в $release_dir. Для запуска: sudo servadmin" '✓'
 }
 
 main "$@"

@@ -39,6 +39,25 @@ add_account() {
             return 1
         }
         usermod -aG sudo -- "$user" || return 1
-        printf 'Если sudo запрашивает пароль, задайте его через пункт 5.\n'
+        printf 'Если sudo запрашивает пароль, выберите «6. Управление пользователями → 3. Изменить пароль пользователя».\n'
     fi
+}
+
+remove_account() {
+    local user entry uid
+    read -r -p 'Имя пользователя для удаления: ' user || return "$operation_cancelled"
+    [[ -n $user ]] || return "$operation_cancelled"
+    if [[ ! $user =~ ^[a-zA-Z_][a-zA-Z0-9_.-]*[$]?$ ]] ||
+       ! entry=$(getent -s files passwd "$user"); then
+        error 'Локальный пользователь не найден или имя недопустимо.'
+        return 1
+    fi
+    IFS=: read -r _ _ uid _ <<< "$entry"
+    if [[ $uid == 0 ]]; then
+        error 'Удаление учётной записи с UID 0 запрещено.'
+        return 1
+    fi
+    confirm "Удалить учётную запись $user? Домашний каталог сохранится." ||
+        return "$operation_cancelled"
+    userdel -- "$user"
 }

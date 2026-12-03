@@ -84,7 +84,7 @@ system_cleanup_menu() {
 ssh_password_menu() {
     local choice
     while true; do
-        printf '\n=== Вход в SSH по паролю ===\n'
+        printf '\n=== Вход на сервер по паролю ===\n'
         printf '1. Отключить\n2. Включить\n0. Назад\n'
         read -r -p 'Выбор: ' choice || return 0
         case $choice in
@@ -113,6 +113,26 @@ ssh_key_menu() {
     done
 }
 
+users_menu() {
+    local choice
+    while true; do
+        printf '\n=== Управление пользователями ===\n'
+        printf '1. Добавить\n'
+        printf '2. Удалить\n'
+        printf '3. Изменить пароль\n'
+        printf '0. Назад\n'
+        read -r -p 'Выбор: ' choice || return 0
+        case $choice in
+            1) run_server_operation 'добавление пользователя' add_account ;;
+            2) run_server_operation 'удаление пользователя' remove_account ;;
+            3) run_server_operation 'смена пароля' change_user_password ;;
+            0) return 0 ;;
+            *) error 'Введите 1, 2, 3 или 0.'; continue ;;
+        esac
+        return 0
+    done
+}
+
 server_menu() {
     local choice selection command
     local -a selections
@@ -131,19 +151,18 @@ server_menu() {
     while true; do
         printf '\n=== servadmin — управление сервером ===\n'
         printf '1. Обновление системы\n'
-        printf '3. Очистка системы\n'
-        printf '4. Изменить порт SSH\n'
-        printf '5. Изменить пароль пользователя\n'
-        printf '6. Вход в SSH по паролю\n'
-        printf '7. Публичный SSH-ключ\n'
-        printf '8. Добавить пользователя\n'
-        printf '9. Статистика сервера\n'
+        printf '2. Очистка системы\n'
+        printf '3. Публичный SSH-ключ\n'
+        printf '4. Вход на сервер по паролю\n'
+        printf '5. Изменить порт SSH\n'
+        printf '6. Управление пользователями\n'
+        printf '8. Статистика сервера\n'
         printf '0. Выход\n'
         read -r -p 'Выбор (один номер или несколько через запятую): ' choice || return 0
         choice=${choice//[[:blank:]]/}
         [[ $choice != 0 ]] || return 0
-        if [[ ! $choice =~ ^[13-9](,[13-9])*$ ]]; then
-            error 'Введите номера из основного меню через запятую, например 1, 5, 9. Для выхода введите 0 отдельно.'
+        if [[ ! $choice =~ ^[1-68](,[1-68])*$ ]]; then
+            error 'Введите номера из основного меню через запятую, например 1, 6, 8. Для выхода введите 0 отдельно.'
             continue
         fi
 
@@ -151,13 +170,12 @@ server_menu() {
         for selection in "${selections[@]}"; do
             case $selection in
                 1) system_update_menu ;;
-                3) system_cleanup_menu ;;
-                4) run_server_operation 'смена SSH-порта' change_ssh_port ;;
-                5) run_server_operation 'смена пароля' change_user_password ;;
-                6) ssh_password_menu ;;
-                7) ssh_key_menu ;;
-                8) run_server_operation 'добавление пользователя' add_account ;;
-                9) run_server_operation 'сбор статистики сервера' stats ;;
+                2) system_cleanup_menu ;;
+                3) ssh_key_menu ;;
+                4) ssh_password_menu ;;
+                5) run_server_operation 'смена SSH-порта' change_ssh_port ;;
+                6) users_menu ;;
+                8) run_server_operation 'сбор статистики сервера' stats ;;
             esac
         done
     done

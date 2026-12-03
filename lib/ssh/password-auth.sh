@@ -10,6 +10,7 @@ validate_password_auth_disabled() {
 
 disable_ssh_password_auth() {
     check_ssh_dependencies || return 1
-    confirm 'В отдельном сеансе уже проверен вход по ключу с нужными правами?' || return 0
+    confirm 'В отдельном сеансе уже проверен вход по ключу с нужными правами?' ||
+        return "$operation_cancelled"
     apply_ssh_change password
 }

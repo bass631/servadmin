@@ -12,8 +12,43 @@ source "$ssh_lib/transaction.sh" &&
 source "$ssh_lib/port.sh" &&
 source "$ssh_lib/password-auth.sh" || return 1
 
+log_server_status() {
+    local level=$1 message=$2 symbol=${3:-}
+    local level_color='' symbol_color='' reset=''
+    if [[ -t 2 && ${TERM:-dumb} != dumb && -z ${NO_COLOR+x} ]]; then
+        reset=$'\033[0m'
+        case $level in
+            INFO) level_color=$'\033[36m' ;;
+            WARN) level_color=$'\033[33m' ;;
+            ERROR) level_color=$'\033[31m' ;;
+        esac
+        case $symbol in
+            '✓') symbol_color=$'\033[32m' ;;
+            '✗') symbol_color=$'\033[31m' ;;
+        esac
+    fi
+
+    printf '%s %s[%s]%s ' "$(date '+%F %T %z')" "$level_color" "$level" "$reset" >&2
+    if [[ -n $symbol ]]; then
+        printf '%s%s%s ' "$symbol_color" "$symbol" "$reset" >&2
+    fi
+    printf '%s\n' "$message" >&2
+}
+
+run_server_operation() {
+    local operation=$1 status=0
+    shift
+    log_server_status INFO "Начало: $operation."
+    "$@" || status=$?
+    case $status in
+        0) log_server_status INFO "Завершено: $operation." '✓' ;;
+        "$operation_cancelled"|130) log_server_status WARN "Отменено: $operation." ;;
+        *) log_server_status ERROR "Ошибка: $operation (код $status)." '✗' ;;
+    esac
+}
+
 server_menu() {
-    local choice account command
+    local choice command
     [[ -r /etc/os-release ]] || return 1
     . /etc/os-release
     case ${ID:-} in
@@ -40,20 +75,17 @@ server_menu() {
         printf '0. Выход\n'
         read -r -p 'Выбор: ' choice || return 0
         case $choice in
-            1) upgrade_packages ;;
-            2) upgrade_system ;;
-            3) clean_apt ;;
-            4) change_ssh_port ;;
-            5) pick_user && set_password "$account" ;;
-            6) disable_ssh_password_auth ;;
-            7) pick_user && install_key "$account" ;;
-            8) add_account ;;
-            9) stats ;;
+            1) run_server_operation 'обновление пакетов APT' upgrade_packages ;;
+            2) run_server_operation 'полное обновление системы' upgrade_system ;;
+            3) run_server_operation 'очистка APT' clean_apt ;;
+            4) run_server_operation 'смена SSH-порта' change_ssh_port ;;
+            5) run_server_operation 'смена пароля' change_user_password ;;
+            6) run_server_operation 'отключение парольного входа по SSH' disable_ssh_password_auth ;;
+            7) run_server_operation 'установка SSH-ключа' install_user_key ;;
+            8) run_server_operation 'добавление пользователя' add_account ;;
+            9) run_server_operation 'сбор статистики сервера' stats ;;
             0) return 0 ;;
             *) error 'Введите номер пункта меню.'; continue ;;
         esac
-        if (( $? != 0 )); then
-            error 'Операция завершилась с ошибкой. Проверьте сообщения выше.'
-        fi
     done
 }

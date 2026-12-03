@@ -3,7 +3,7 @@
 set_password() {
     local user=$1 option password
     printf '\n1. Ввести пароль\n2. Сгенерировать пароль\n0. Отмена\n'
-    read -r -p 'Выбор: ' option || return 1
+    read -r -p 'Выбор: ' option || return "$operation_cancelled"
     case $option in
         1) passwd -- "$user" ;;
         2)
@@ -13,7 +13,12 @@ set_password() {
             printf '%s:%s\n' "$user" "$password" | chpasswd || return 1
             printf 'Новый пароль для %s: %s\n' "$user" "$password"
             ;;
-        0) return 0 ;;
+        0) return "$operation_cancelled" ;;
         *) error 'Неизвестный вариант.'; return 1 ;;
     esac
+}
+
+change_user_password() {
+    local account
+    pick_user && set_password "$account"
 }

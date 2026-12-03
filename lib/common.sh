@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 
+readonly operation_cancelled=125
+
 error() { printf '%s\n' "$*" >&2; }
 
 confirm() {

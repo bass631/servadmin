@@ -2,7 +2,7 @@
 
 install_key() {
     local user=$1 key type blob fingerprint
-    read -r -p 'Вставьте публичный SSH-ключ одной строкой: ' key || return 1
+    read -r -p 'Вставьте публичный SSH-ключ одной строкой: ' key || return "$operation_cancelled"
     read -r type blob _ <<< "$key"
     case $type in
         ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp256|ecdsa-sha2-nistp384|ecdsa-sha2-nistp521|sk-ssh-ed25519@openssh.com|sk-ecdsa-sha2-nistp256@openssh.com) ;;
@@ -39,4 +39,9 @@ install_key() {
         mv -Tf -- "$temporary" "$file"
     ' || { error 'Не удалось записать ~/.ssh/authorized_keys.'; return 1; }
     printf 'Ключ установлен для %s. Отпечаток: %s\n' "$user" "$fingerprint"
+}
+
+install_user_key() {
+    local account
+    pick_user && install_key "$account"
 }

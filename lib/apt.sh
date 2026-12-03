@@ -10,8 +10,8 @@ upgrade_system() {
 }
 
 clean_apt() {
-    apt-get --simulate autoremove || return 1
-    if confirm 'Удалить перечисленные неиспользуемые пакеты и очистить кэш APT?'; then
-        apt-get autoremove && apt-get clean
-    fi
+    apt-get --simulate autoremove || return $?
+    confirm 'Удалить перечисленные неиспользуемые пакеты и очистить кэш APT?' ||
+        return "$operation_cancelled"
+    apt-get autoremove && apt-get clean
 }

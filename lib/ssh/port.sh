@@ -41,7 +41,7 @@ change_ssh_port() {
     effective=$(effective_ssh_config) || return 1
     previous=$(awk '$1 == "listenaddress" { sub(/^.*:/, "", $2); print $2 }' <<< "$effective" | sort -u)
     printf 'Порты из текущей конфигурации SSH: %s\n' "${previous//$'\n'/, }"
-    read -r -p 'Новый SSH-порт (1–65535): ' port || return 1
+    read -r -p 'Новый SSH-порт (1–65535): ' port || return "$operation_cancelled"
     if [[ ! $port =~ ^[0-9]{1,5}$ ]] || (( 10#$port < 1 || 10#$port > 65535 )); then
         error 'Недопустимый SSH-порт.'
         return 1
@@ -54,6 +54,6 @@ change_ssh_port() {
     listen=$(ss -H -ltn "sport = :$port") || return 1
     [[ -z $listen ]] || { error "TCP-порт $port уже занят."; return 1; }
     printf 'Разрешите входящий TCP-порт %s в сетевых фильтрах сервера и провайдера.\n' "$port"
-    confirm 'Новый порт открыт для подключения?' || return 0
+    confirm 'Новый порт открыт для подключения?' || return "$operation_cancelled"
     apply_ssh_change port "$port" "$previous"
 }

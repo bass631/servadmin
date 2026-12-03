@@ -67,13 +67,14 @@ apply_ssh_change() (
     flock 8 || return 1
     if [[ ! -f $state_dir/pending || $(<"$state_dir/pending") != "$backup" ]]; then
         error 'Изменение уже отменено таймером.'
-        return 1
+        return "$operation_cancelled"
     fi
     if [[ $answer == ДА ]]; then
         rm -f -- "$state_dir/pending" || return 1
         systemctl stop "$unit.timer" || error 'Таймер уже завершился или не остановлен. Изменение сохранено.'
         printf 'Настройки сохранены. Резервная копия: %s/original\n' "$backup"
     else
-        rollback_ssh "$backup" && systemctl stop "$unit.timer"
+        rollback_ssh "$backup" && systemctl stop "$unit.timer" || return 1
+        return "$operation_cancelled"
     fi
 )

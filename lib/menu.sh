@@ -5,6 +5,7 @@ ssh_lib=$lib_dir/ssh
 source "$lib_dir/apt.sh" &&
 source "$lib_dir/password.sh" &&
 source "$lib_dir/authorized-keys.sh" &&
+source "$lib_dir/ssh-keypair.sh" &&
 source "$lib_dir/users.sh" &&
 source "$lib_dir/fail2ban.sh" &&
 source "$lib_dir/system-settings.sh" &&
@@ -120,14 +121,22 @@ ssh_password_menu() {
 ssh_key_menu() {
     local choice
     while true; do
-        printf '\n=== Публичный SSH-ключ ===\n'
-        printf '1. Установить\n2. Удалить\n0. Назад\n'
+        printf '\n=== Управление SSH-ключами ===\n'
+        printf '1. Установить публичный ключ на этот сервер\n'
+        printf '2. Удалить публичный ключ с этого сервера\n'
+        printf '3. Сгенерировать пару SSH-ключей на этом сервере\n'
+        printf '4. Установить ключ этого сервера на удалённый сервер\n'
+        printf '5. Удалить ключ этого сервера с удалённого сервера\n'
+        printf '0. Назад\n'
         read -r -p 'Выбор: ' choice || return 0
         case $choice in
             1) run_server_operation 'установка SSH-ключа' install_user_key ;;
             2) run_server_operation 'удаление SSH-ключа' remove_user_key ;;
+            3) run_server_operation 'генерация пары SSH-ключей' generate_user_ssh_keypair ;;
+            4) run_server_operation 'установка SSH-ключа на удалённый сервер' manage_remote_ssh_key install ;;
+            5) run_server_operation 'удаление SSH-ключа с удалённого сервера' manage_remote_ssh_key remove ;;
             0) return 0 ;;
-            *) error 'Введите 1, 2 или 0.'; continue ;;
+            *) error 'Введите номер от 1 до 5 или 0.'; continue ;;
         esac
         return 0
     done
@@ -206,7 +215,7 @@ server_menu() {
         print_servadmin_header
         printf '1. Обновление системы\n'
         printf '2. Очистка системы\n'
-        printf '3. Публичный SSH-ключ\n'
+        printf '3. Управление SSH-ключами\n'
         printf '4. Вход на сервер по паролю\n'
         printf '5. Изменить порт SSH\n'
         printf '6. Управление пользователями\n'

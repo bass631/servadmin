@@ -12,30 +12,13 @@ set_server_timezone() {
 }
 
 suggest_server_hostname() {
-    local timezone city='' suggestion part
+    local suggestion='' part
     local consonants='bcdfghjklmnprstvz' vowels='aeiou'
-    timezone=$(timedatectl show --property=Timezone --value 2>/dev/null) || timezone=''
-    case $timezone in
-        Africa/*|America/*|Antarctica/*|Arctic/*|Asia/*|Atlantic/*|Australia/*|Europe/*|Indian/*|Pacific/*)
-            city=${timezone##*/}
-            ;;
-    esac
 
-    if [[ ! $city =~ ^[a-zA-Z]{2} ]]; then
-        read -r -p 'Город сервера латиницей (пустая строка — отменить): ' city ||
-            return "$operation_cancelled"
-        [[ -n $city ]] || return "$operation_cancelled"
-        if [[ ! $city =~ ^[a-zA-Z]{2} ]]; then
-            error 'Название города должно начинаться с двух латинских букв.'
-            return 1
-        fi
-    fi
-
-    suggestion=${city:0:2}
-    for ((part=0; part<3; part++)); do
+    for ((part=0; part<4; part++)); do
         suggestion+=${consonants:RANDOM % ${#consonants}:1}${vowels:RANDOM % ${#vowels}:1}
     done
-    printf '%s\n' "${suggestion,,}"
+    printf '%s\n' "$suggestion"
 }
 
 set_server_hostname() {

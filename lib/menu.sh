@@ -47,19 +47,37 @@ run_server_operation() {
     esac
 }
 
+automatic_updates_menu() {
+    local choice
+    while true; do
+        printf '\n=== Автоматическое обновление системы ===\n'
+        printf '1. Включить\n2. Отключить\n0. Назад\n'
+        read -r -p 'Выбор: ' choice || return 0
+        case $choice in
+            1) run_server_operation 'включение автоматических обновлений' configure_automatic_updates 1 ;;
+            2) run_server_operation 'выключение автоматических обновлений' configure_automatic_updates 0 ;;
+            0) return 0 ;;
+            *) error 'Введите 1, 2 или 0.'; continue ;;
+        esac
+        return 0
+    done
+}
+
 system_update_menu() {
     local choice
     while true; do
         printf '\n=== Обновление системы ===\n'
         printf '1. Обновить список и пакеты APT\n'
         printf '2. Полное обновление текущего выпуска\n'
+        printf '3. Автоматическое обновление системы\n'
         printf '0. Назад\n'
         read -r -p 'Выбор: ' choice || return 0
         case $choice in
             1) run_server_operation 'обновление пакетов APT' upgrade_packages ;;
             2) run_server_operation 'полное обновление системы' upgrade_system ;;
+            3) automatic_updates_menu ;;
             0) return 0 ;;
-            *) error 'Введите 1, 2 или 0.'; continue ;;
+            *) error 'Введите 1, 2, 3 или 0.'; continue ;;
         esac
         return 0
     done

@@ -63,7 +63,7 @@ run_server_operation() {
 
 reboot_required_menu() {
     local choice
-    printf '\nТребуется перезагрузка сервера.\n'
+    print_submenu_header 'Требуется перезагрузка сервера'
     while true; do
         printf '1. Перезагрузить сейчас\n0. Отложить\n'
         read -r -p 'Выбор [0]: ' choice || return 0
@@ -78,7 +78,7 @@ reboot_required_menu() {
 automatic_updates_menu() {
     local choice
     while true; do
-        printf '\n=== Автоматическое обновление системы ===\n'
+        print_submenu_header 'Автоматическое обновление системы'
         printf '1. Включить\n2. Отключить\n0. Назад\n'
         read -r -p 'Выбор: ' choice || return 0
         case $choice in
@@ -94,7 +94,7 @@ automatic_updates_menu() {
 system_update_menu() {
     local choice
     while true; do
-        printf '\n=== Обновление системы ===\n'
+        print_submenu_header 'Обновление системы'
         printf '1. Обновить список и пакеты APT\n'
         printf '2. Полное обновление текущего выпуска\n'
         printf '3. Автоматическое обновление системы\n'
@@ -114,7 +114,7 @@ system_update_menu() {
 system_cleanup_menu() {
     local choice
     while true; do
-        printf '\n=== Очистка системы ===\n'
+        print_submenu_header 'Очистка системы'
         printf '1. Очистить неиспользуемые пакеты и кэш APT\n'
         printf '0. Назад\n'
         read -r -p 'Выбор: ' choice || return 0
@@ -130,7 +130,7 @@ system_cleanup_menu() {
 ssh_password_menu() {
     local choice
     while true; do
-        printf '\n=== Парольный вход по SSH для всех пользователей ===\n'
+        print_submenu_header 'Парольный вход по SSH для всех пользователей'
         printf '1. Отключить\n2. Включить\n0. Назад\n'
         read -r -p 'Выбор: ' choice || return 0
         case $choice in
@@ -146,7 +146,7 @@ ssh_password_menu() {
 ssh_root_login_menu() {
     local choice mode current
     while true; do
-        printf '\n=== Вход root по SSH (PermitRootLogin) ===\n'
+        print_submenu_header 'Вход root по SSH (PermitRootLogin)'
         current=$(ssh_root_login_mode 2>/dev/null) || current='не удалось определить'
         printf 'Глобальное значение PermitRootLogin: %s\n' "$current"
         printf '1. Запретить вход root [no]\n'
@@ -171,7 +171,7 @@ ssh_root_login_menu() {
 ssh_authentication_menu() {
     local choice
     while true; do
-        printf '\n=== Аутентификация ===\n'
+        print_submenu_header 'Аутентификация'
         printf '1. Парольный вход по SSH для всех пользователей\n'
         printf '2. Вход root по SSH\n'
         printf '0. Назад\n'
@@ -189,7 +189,7 @@ ssh_authentication_menu() {
 ssh_key_menu() {
     local choice
     while true; do
-        printf '\n=== Управление SSH-ключами ===\n'
+        print_submenu_header 'Управление SSH-ключами'
         printf '1. Установить публичный ключ на этот сервер\n'
         printf '2. Удалить публичный ключ с этого сервера\n'
         printf '3. Сгенерировать пару SSH-ключей на этом сервере\n'
@@ -213,7 +213,7 @@ ssh_key_menu() {
 users_menu() {
     local choice
     while true; do
-        printf '\n=== Управление пользователями ===\n'
+        print_submenu_header 'Управление пользователями'
         printf '1. Добавить\n'
         printf '2. Удалить\n'
         printf '3. Изменить пароль\n'
@@ -233,7 +233,7 @@ users_menu() {
 fail2ban_menu() {
     local choice
     while true; do
-        printf '\n=== Настройка Fail2Ban ===\n'
+        print_submenu_header 'Настройка Fail2Ban'
         printf '1. Включить\n2. Отключить\n0. Назад\n'
         read -r -p 'Выбор: ' choice || return 0
         case $choice in
@@ -249,7 +249,7 @@ fail2ban_menu() {
 system_settings_menu() {
     local choice
     while true; do
-        printf '\n=== Системные настройки ===\n'
+        print_submenu_header 'Системные настройки'
         printf '1. Установить часовой пояс\n'
         printf '2. Установить имя хоста\n'
         printf '3. Перезагрузить сервер\n'

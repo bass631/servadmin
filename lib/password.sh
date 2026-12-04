@@ -10,8 +10,16 @@ set_password() {
             password=$(od -An -N16 -tx1 /dev/urandom | tr -d '[:space:]') || return 1
             [[ ${#password} == 32 ]] || return 1
             password="Aa1!$password"
+            IFS= read -e -r -i "$password" \
+                -p "Пароль для $user (Enter — применить, пустая строка — отменить): " password ||
+                return "$operation_cancelled"
+            [[ -n $password ]] || return "$operation_cancelled"
+            if [[ $password == *$'\n'* || $password == *$'\r'* ]]; then
+                error 'Пароль должен занимать одну строку.'
+                return 1
+            fi
             printf '%s:%s\n' "$user" "$password" | chpasswd || return 1
-            printf 'Новый пароль для %s установлен: %s\n' "$user" "$password"
+            printf 'Новый пароль для %s установлен.\n' "$user"
             ;;
         0) return "$operation_cancelled" ;;
         *) error 'Неизвестный вариант.'; return 1 ;;

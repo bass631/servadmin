@@ -228,13 +228,15 @@ system_settings_menu() {
         printf '\n=== Системные настройки ===\n'
         printf '1. Установить часовой пояс\n'
         printf '2. Установить имя хоста\n'
+        printf '3. Перезагрузить сервер\n'
         printf '0. Назад\n'
         read -r -p 'Выбор: ' choice || return 0
         case $choice in
             1) run_server_operation 'установка часового пояса' set_server_timezone ;;
             2) run_server_operation 'установка имени хоста' set_server_hostname ;;
+            3) run_server_operation 'запрос на перезагрузку сервера' reboot_server ;;
             0) return 0 ;;
-            *) error 'Введите 1, 2 или 0.'; continue ;;
+            *) error 'Введите 1, 2, 3 или 0.'; continue ;;
         esac
         return 0
     done

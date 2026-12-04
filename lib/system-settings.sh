@@ -37,3 +37,9 @@ set_server_hostname() {
     hostnamectl -- set-hostname "$hostname" &&
         log_server_status INFO "Установлено имя хоста $hostname."
 }
+
+reboot_server() {
+    confirm 'Перезагрузить сервер? Текущие SSH-подключения будут прерваны.' ||
+        return "$operation_cancelled"
+    systemctl reboot
+}

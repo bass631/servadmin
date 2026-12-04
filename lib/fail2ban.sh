@@ -1,5 +1,15 @@
 #!/usr/bin/env bash
 
+show_fail2ban_status() {
+    local service_status
+    service_status=$(systemctl show --property=LoadState,ActiveState,UnitFileState fail2ban.service) ||
+        return $?
+    printf '%s\n' "$service_status"
+    if grep -Fxq 'ActiveState=active' <<< "$service_status"; then
+        fail2ban-client status
+    fi
+}
+
 enable_fail2ban() {
     local attempt
     if ! command -v fail2ban-client >/dev/null; then

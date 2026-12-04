@@ -234,13 +234,14 @@ fail2ban_menu() {
     local choice
     while true; do
         print_submenu_header 'Настройка Fail2Ban'
-        printf '1. Включить\n2. Отключить\n0. Назад\n'
+        printf '1. Включить\n2. Отключить\n3. Статус\n0. Назад\n'
         read -r -p 'Выбор: ' choice || return 0
         case $choice in
             1) run_server_operation 'включение Fail2Ban' enable_fail2ban ;;
             2) run_server_operation 'отключение Fail2Ban' disable_fail2ban ;;
+            3) run_server_operation 'проверка статуса Fail2Ban' show_fail2ban_status ;;
             0) return 0 ;;
-            *) error 'Введите 1, 2 или 0.'; continue ;;
+            *) error 'Введите 1, 2, 3 или 0.'; continue ;;
         esac
         return 0
     done

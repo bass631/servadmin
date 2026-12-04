@@ -6,6 +6,7 @@ source "$lib_dir/apt.sh" &&
 source "$lib_dir/password.sh" &&
 source "$lib_dir/authorized-keys.sh" &&
 source "$lib_dir/users.sh" &&
+source "$lib_dir/fail2ban.sh" &&
 source "$lib_dir/system-settings.sh" &&
 source "$lib_dir/stats.sh" &&
 source "$ssh_lib/runtime.sh" &&
@@ -152,6 +153,22 @@ users_menu() {
     done
 }
 
+fail2ban_menu() {
+    local choice
+    while true; do
+        printf '\n=== Настройка Fail2Ban ===\n'
+        printf '1. Включить\n2. Отключить\n0. Назад\n'
+        read -r -p 'Выбор: ' choice || return 0
+        case $choice in
+            1) run_server_operation 'включение Fail2Ban' enable_fail2ban ;;
+            2) run_server_operation 'отключение Fail2Ban' disable_fail2ban ;;
+            0) return 0 ;;
+            *) error 'Введите 1, 2 или 0.'; continue ;;
+        esac
+        return 0
+    done
+}
+
 system_settings_menu() {
     local choice
     while true; do
@@ -193,14 +210,15 @@ server_menu() {
         printf '4. Вход на сервер по паролю\n'
         printf '5. Изменить порт SSH\n'
         printf '6. Управление пользователями\n'
-        printf '7. Системные настройки\n'
-        printf '8. Статистика сервера\n'
+        printf '7. Настройка Fail2Ban\n'
+        printf '8. Системные настройки\n'
+        printf '9. Статистика сервера\n'
         printf '0. Выход\n'
         read -r -p 'Выбор (один номер или несколько через запятую): ' choice || return 0
         choice=${choice//[[:blank:]]/}
         [[ $choice != 0 ]] || return 0
-        if [[ ! $choice =~ ^[1-8](,[1-8])*$ ]]; then
-            error 'Введите номера из основного меню через запятую, например 1, 6, 8. Для выхода введите 0 отдельно.'
+        if [[ ! $choice =~ ^[1-9](,[1-9])*$ ]]; then
+            error 'Введите номера из основного меню через запятую, например 1, 6, 9. Для выхода введите 0 отдельно.'
             continue
         fi
 
@@ -213,8 +231,9 @@ server_menu() {
                 4) ssh_password_menu ;;
                 5) run_server_operation 'смена SSH-порта' change_ssh_port ;;
                 6) users_menu ;;
-                7) system_settings_menu ;;
-                8) run_server_operation 'сбор статистики сервера' stats ;;
+                7) fail2ban_menu ;;
+                8) system_settings_menu ;;
+                9) run_server_operation 'сбор статистики сервера' stats ;;
             esac
         done
     done

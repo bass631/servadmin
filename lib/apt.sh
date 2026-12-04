@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 
 upgrade_packages() {
-    apt-get update && apt-get upgrade --with-new-pkgs
+    apt-get update && apt-get -y upgrade --with-new-pkgs
 }
 
 upgrade_system() {
     printf 'Полное обновление в рамках текущего выпуска может удалить конфликтующие пакеты.\n'
-    apt-get update && apt-get dist-upgrade
+    apt-get update && apt-get -y dist-upgrade
 }
 
 verify_automatic_updates() {

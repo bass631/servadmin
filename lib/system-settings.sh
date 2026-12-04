@@ -41,5 +41,18 @@ set_server_hostname() {
 reboot_server() {
     confirm 'Перезагрузить сервер? Текущие SSH-подключения будут прерваны.' ||
         return "$operation_cancelled"
-    systemctl reboot
+    request_server_reboot
+}
+
+request_server_reboot() {
+    systemctl reboot || return $?
+    server_reboot_requested=1
+}
+
+server_reboot_required() {
+    local kernel_status
+    [[ ! -e /run/reboot-required ]] || return 0
+    command -v needrestart >/dev/null || return 1
+    kernel_status=$(needrestart -b -k 2>/dev/null) || return 1
+    grep -Eq '^NEEDRESTART-KSTA: [23]$' <<< "$kernel_status"
 }

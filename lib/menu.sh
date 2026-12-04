@@ -40,15 +40,39 @@ log_server_status() {
 }
 
 run_server_operation() {
+    local check_reboot=0
+    if [[ $1 == --check-reboot ]]; then
+        check_reboot=1
+        shift
+    fi
     local operation=$1 status=0
     shift
     log_server_status INFO "Начало: $operation."
     "$@" || status=$?
     case $status in
-        0) log_server_status INFO "Завершено: $operation." '✓' ;;
+        0)
+            log_server_status INFO "Завершено: $operation." '✓'
+            if (( check_reboot )) && server_reboot_required; then
+                reboot_required_menu
+            fi
+            ;;
         "$operation_cancelled"|130) log_server_status WARN "Отменено: $operation." ;;
         *) log_server_status ERROR "Ошибка: $operation (код $status)." '✗' ;;
     esac
+}
+
+reboot_required_menu() {
+    local choice
+    printf '\nТребуется перезагрузка сервера.\n'
+    while true; do
+        printf '1. Перезагрузить сейчас\n0. Отложить\n'
+        read -r -p 'Выбор [0]: ' choice || return 0
+        case $choice in
+            1) run_server_operation 'запрос на перезагрузку сервера' request_server_reboot; return 0 ;;
+            0|'') return 0 ;;
+            *) error 'Введите 1 или 0.' ;;
+        esac
+    done
 }
 
 automatic_updates_menu() {
@@ -77,8 +101,8 @@ system_update_menu() {
         printf '0. Назад\n'
         read -r -p 'Выбор: ' choice || return 0
         case $choice in
-            1) run_server_operation 'обновление пакетов APT' upgrade_packages ;;
-            2) run_server_operation 'полное обновление системы' upgrade_system ;;
+            1) run_server_operation --check-reboot 'обновление пакетов APT' upgrade_packages ;;
+            2) run_server_operation --check-reboot 'полное обновление системы' upgrade_system ;;
             3) automatic_updates_menu ;;
             0) return 0 ;;
             *) error 'Введите 1, 2, 3 или 0.'; continue ;;
@@ -244,6 +268,7 @@ system_settings_menu() {
 
 server_menu() {
     local choice selection command
+    local server_reboot_requested=0
     local -a selections
     [[ -r /etc/os-release ]] || return 1
     . /etc/os-release
@@ -290,6 +315,9 @@ server_menu() {
                 8) system_settings_menu ;;
                 9) run_server_operation 'сбор статистики сервера' stats ;;
             esac
+            if (( server_reboot_requested )); then
+                return 0
+            fi
         done
     done
 }

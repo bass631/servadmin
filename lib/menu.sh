@@ -13,7 +13,8 @@ source "$lib_dir/stats.sh" &&
 source "$ssh_lib/runtime.sh" &&
 source "$ssh_lib/transaction.sh" &&
 source "$ssh_lib/port.sh" &&
-source "$ssh_lib/password-auth.sh" || return 1
+source "$ssh_lib/password-auth.sh" &&
+source "$ssh_lib/root-login.sh" || return 1
 
 log_server_status() {
     local level=$1 message=$2 symbol=${3:-}
@@ -105,12 +106,55 @@ system_cleanup_menu() {
 ssh_password_menu() {
     local choice
     while true; do
-        printf '\n=== Вход на сервер по паролю ===\n'
+        printf '\n=== Парольный вход по SSH для всех пользователей ===\n'
         printf '1. Отключить\n2. Включить\n0. Назад\n'
         read -r -p 'Выбор: ' choice || return 0
         case $choice in
             1) run_server_operation 'отключение парольного входа по SSH' change_ssh_password_auth no ;;
             2) run_server_operation 'включение парольного входа по SSH' change_ssh_password_auth yes ;;
+            0) return "$operation_cancelled" ;;
+            *) error 'Введите 1, 2 или 0.'; continue ;;
+        esac
+        return 0
+    done
+}
+
+ssh_root_login_menu() {
+    local choice mode current
+    while true; do
+        printf '\n=== Вход root по SSH (PermitRootLogin) ===\n'
+        current=$(ssh_root_login_mode 2>/dev/null) || current='не удалось определить'
+        printf 'Глобальное значение PermitRootLogin: %s\n' "$current"
+        printf '1. Запретить вход root [no]\n'
+        printf '2. Запретить вход root по паролю [prohibit-password]\n'
+        printf '3. Разрешить вход root согласно правилам SSH [yes]\n'
+        printf '4. Разрешить root только ключ с командой [forced-commands-only]\n'
+        printf '0. Назад\n'
+        read -r -p 'Выбор: ' choice || return 0
+        case $choice in
+            1) mode=no ;;
+            2) mode=prohibit-password ;;
+            3) mode=yes ;;
+            4) mode=forced-commands-only ;;
+            0) return "$operation_cancelled" ;;
+            *) error 'Введите номер от 1 до 4 или 0.'; continue ;;
+        esac
+        run_server_operation "настройка входа root по SSH ($mode)" change_ssh_root_login "$mode"
+        return 0
+    done
+}
+
+ssh_authentication_menu() {
+    local choice
+    while true; do
+        printf '\n=== Аутентификация ===\n'
+        printf '1. Парольный вход по SSH для всех пользователей\n'
+        printf '2. Вход root по SSH\n'
+        printf '0. Назад\n'
+        read -r -p 'Выбор: ' choice || return 0
+        case $choice in
+            1) ssh_password_menu || continue ;;
+            2) ssh_root_login_menu || continue ;;
             0) return 0 ;;
             *) error 'Введите 1, 2 или 0.'; continue ;;
         esac
@@ -216,9 +260,9 @@ server_menu() {
         printf '1. Обновление системы\n'
         printf '2. Очистка системы\n'
         printf '3. Управление SSH-ключами\n'
-        printf '4. Вход на сервер по паролю\n'
-        printf '5. Изменить порт SSH\n'
-        printf '6. Управление пользователями\n'
+        printf '4. Изменить порт SSH\n'
+        printf '5. Управление пользователями\n'
+        printf '6. Аутентификация\n'
         printf '7. Настройка Fail2Ban\n'
         printf '8. Системные настройки\n'
         printf '9. Статистика сервера\n'
@@ -227,7 +271,7 @@ server_menu() {
         choice=${choice//[[:blank:]]/}
         [[ $choice != 0 ]] || return 0
         if [[ ! $choice =~ ^[1-9](,[1-9])*$ ]]; then
-            error 'Введите номера из основного меню через запятую, например 1, 6, 9. Для выхода введите 0 отдельно.'
+            error 'Введите номера из основного меню через запятую, например 1, 5, 9. Для выхода введите 0 отдельно.'
             continue
         fi
 
@@ -237,9 +281,9 @@ server_menu() {
                 1) system_update_menu ;;
                 2) system_cleanup_menu ;;
                 3) ssh_key_menu ;;
-                4) ssh_password_menu ;;
-                5) run_server_operation 'смена SSH-порта' change_ssh_port ;;
-                6) users_menu ;;
+                4) run_server_operation 'смена SSH-порта' change_ssh_port ;;
+                5) users_menu ;;
+                6) ssh_authentication_menu ;;
                 7) fail2ban_menu ;;
                 8) system_settings_menu ;;
                 9) run_server_operation 'сбор статистики сервера' stats ;;

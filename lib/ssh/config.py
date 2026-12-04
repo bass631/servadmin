@@ -30,6 +30,8 @@ def read_config(path, allow_include):
             includes = True
         if action == "password" and in_match and directive in password_options:
             raise ValueError(f"{path}: параметры паролей внутри Match требуют ручной настройки")
+        if action == "root-login" and in_match and directive == "permitrootlogin":
+            raise ValueError(f"{path}: PermitRootLogin внутри Match требует ручной настройки")
         if action == "port" and directive == "port":
             line = "# server-admin: прежняя настройка " + line.lstrip()
         lines.append(line)
@@ -43,13 +45,16 @@ try:
                          "", content, flags=re.MULTILINE)
         content = f"Port {value} # server-admin\n" + content
     else:
-        if action != "password" or value not in {"yes", "no"}:
+        if action == "password" and value in {"yes", "no"}:
+            settings = {"PasswordAuthentication": value}
+            if value == "no":
+                settings["KbdInteractiveAuthentication"] = "no"
+        elif action == "root-login" and value in {"yes", "no", "prohibit-password", "forced-commands-only"}:
+            settings = {"PermitRootLogin": value}
+        else:
             raise ValueError("Недопустимый режим SSH")
-        settings = {"PasswordAuthentication": value}
-        if value == "no":
-            settings["KbdInteractiveAuthentication"] = "no"
         for option, state in settings.items():
-            managed = rf"^{option} (?:yes|no) # server-admin\r?\n"
+            managed = rf"^{option} [a-z-]+ # server-admin\r?\n"
             content = f"{option} {state} # server-admin\n" + re.sub(
                 managed, "", content, flags=re.MULTILINE
             )

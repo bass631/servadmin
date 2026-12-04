@@ -17,6 +17,7 @@ validate_ssh_configuration() {
     case $1 in
         port) validate_ssh_port "$2" ;;
         password) validate_ssh_password_auth "$2" ;;
+        root-login) validate_ssh_root_login "$2" ;;
     esac
 }
 
@@ -57,13 +58,30 @@ apply_ssh_change() (
 
     flock -u 8 || return 1
     printf '\nВ отдельном терминале откройте новое SSH-подключение. Текущий сеанс оставьте открытым.\n'
-    if [[ $action == port ]]; then
-        printf 'Команда с вашего компьютера: ssh -p %s пользователь@сервер\n' "$value"
-    elif [[ $value == yes ]]; then
-        printf 'Проверьте вход по паролю с вашего компьютера: ssh -o PreferredAuthentications=password -o PubkeyAuthentication=no -p ПОРТ пользователь@сервер\n'
-    else
-        printf 'Войдите по ключу с отключёнными PasswordAuthentication и KbdInteractiveAuthentication на клиенте.\n'
-    fi
+    case $action in
+        port) printf 'Команда с вашего компьютера: ssh -p %s пользователь@сервер\n' "$value" ;;
+        password)
+            if [[ $value == yes ]]; then
+                printf 'Проверьте вход по паролю с вашего компьютера: ssh -o PreferredAuthentications=password -o PubkeyAuthentication=no -p ПОРТ пользователь@сервер\n'
+            else
+                printf 'Войдите по ключу с отключёнными PasswordAuthentication и KbdInteractiveAuthentication на клиенте.\n'
+            fi
+            ;;
+        root-login)
+            case $value in
+                no)
+                    printf 'Проверьте вход под другим администратором и выполните sudo -v.\n'
+                    ;;
+                forced-commands-only)
+                    printf 'Проверьте вход под другим администратором с sudo и работу ключа root с параметром command=.\n'
+                    ;;
+                prohibit-password)
+                    printf 'Проверьте вход root по ключу или вход под другим администратором и выполните sudo -v.\n'
+                    ;;
+                yes) printf 'Проверьте вход root с разрешённым способом аутентификации.\n' ;;
+            esac
+            ;;
+    esac
     printf 'Подтвердите изменение после проверки входа и нужных прав. На ответ есть 120 секунд.\n'
     read -r -t 120 -p 'Введите ДА или YES для сохранения (Enter для отката): ' answer || answer=''
     flock 8 || return 1

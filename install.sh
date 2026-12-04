@@ -121,9 +121,40 @@ uninstall_releases() {
     log INFO 'servadmin удалён.' '✓'
 }
 
+validate_release_file() {
+    local directory=$1 file=$2
+    [[ -f $directory/$file && ! -L $directory/$file ]] ||
+        fail "Файл $file отсутствует в архиве или является символической ссылкой."
+    if [[ $file != *.py ]]; then
+        bash -n "$directory/$file"
+    fi
+}
+
+validate_release_archive() {
+    local directory=$1 file
+    for file in lib lib/ssh; do
+        [[ -d $directory/$file && ! -L $directory/$file ]] ||
+            fail "В архиве отсутствует обычный каталог $file."
+    done
+    for file in install.sh servadmin lib/{common,apt,password,authorized-keys,users,stats}.sh \
+                lib/ssh/{runtime,transaction,port,password-auth,rollback}.sh lib/ssh/config.py; do
+        validate_release_file "$directory" "$file"
+    done
+    if grep -Fq 'source "$lib_dir/menu.sh"' "$directory/servadmin"; then
+        validate_release_file "$directory" lib/menu.sh
+        if grep -Fq 'source "$lib_dir/ssh-keypair.sh"' "$directory/lib/menu.sh"; then
+            validate_release_file "$directory" lib/ssh-keypair.sh
+            validate_release_file "$directory" lib/ssh/remove-remote-key.sh
+        fi
+        if grep -Fq 'source "$ssh_lib/root-login.sh"' "$directory/lib/menu.sh"; then
+            validate_release_file "$directory" lib/ssh/root-login.sh
+        fi
+    fi
+}
+
 install_release() {
     local repository=$1 ref=$2 link=$3 installed_dir=$4 installed_ref=$5
-    local url file stage diff_status
+    local url stage diff_status
     [[ $repository =~ ^[a-zA-Z0-9][a-zA-Z0-9-]*/[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ ]] ||
         fail 'Укажите репозиторий в формате OWNER/REPOSITORY.'
     [[ $ref =~ ^[a-zA-Z0-9_][a-zA-Z0-9_./-]*$ && $ref != *..* ]] ||
@@ -146,18 +177,7 @@ install_release() {
 
     stage='проверка файлов'
     log INFO 'Проверяю файлы установщика и модули.'
-    for file in lib lib/ssh; do
-        [[ -d $work_dir/repository/$file && ! -L $work_dir/repository/$file ]] ||
-            fail "В архиве отсутствует обычный каталог $file."
-    done
-    for file in install.sh servadmin lib/{common,apt,password,authorized-keys,users,stats}.sh \
-                lib/ssh/{runtime,transaction,port,password-auth,rollback}.sh lib/ssh/config.py; do
-        [[ -f $work_dir/repository/$file && ! -L $work_dir/repository/$file ]] ||
-            fail "Файл $file отсутствует в архиве или является символической ссылкой."
-        if [[ $file != *.py ]]; then
-            bash -n "$work_dir/repository/$file"
-        fi
-    done
+    validate_release_archive "$work_dir/repository"
     chmod +x -- "$work_dir/repository/servadmin"
 
     if [[ -n $installed_dir ]]; then

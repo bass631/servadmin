@@ -18,9 +18,9 @@ print_servadmin_header() {
 }
 
 print_submenu_header() {
-    local title=$1 accent='' reset=''
+    local title=$1 color=${2:-33} accent='' reset=''
     if [[ -t 1 && ${TERM:-dumb} != dumb && -z ${NO_COLOR+x} ]]; then
-        accent=$'\033[1;33m'
+        printf -v accent '\033[1;%sm' "$color"
         reset=$'\033[0m'
     fi
     printf '\n%s%s%s\n\n' "$accent" "$title" "$reset"

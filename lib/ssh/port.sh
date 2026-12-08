@@ -37,6 +37,46 @@ validate_ssh_port() {
     '
 }
 
+stage_ssh_socket_port() {
+    local backup=$1 port=$2 listeners streams
+    if [[ -L $ssh_socket_dropin || ( -e $ssh_socket_dropin && ! -f $ssh_socket_dropin ) ]]; then
+        error "Ожидается обычный файл $ssh_socket_dropin."
+        return 1
+    fi
+    if systemctl is-active --quiet ssh.service &&
+       [[ $(systemctl show --property=KillMode --value ssh.service) != process ]]; then
+        error 'Смена порта может прервать SSH-сеанс. У ssh.service должен быть KillMode=process.'
+        return 1
+    fi
+    listeners=$(systemctl show --property=Listen --value ssh.socket) || return 1
+    streams=$(awk -v port="$port" '
+        NF % 2 { invalid = 1 }
+        {
+            for (i = 1; i < NF; i += 2) {
+                if ($(i+1) != "(Stream)" || $i !~ /^([0-9.]+:|\[[[:alnum:].:%_-]+\]:)?[0-9]+$/) {
+                    invalid = 1
+                    continue
+                }
+                address = $i
+                sub(/[0-9]+$/, port, address)
+                if (!seen[address]++) print "ListenStream=" address
+                found = 1
+            }
+        }
+        END { exit (invalid || !found) }
+    ' <<< "$listeners") || {
+        error "Не удалось определить TCP-адреса ssh.socket: $listeners"
+        return 1
+    }
+
+    mkdir -p -- "$backup/original" "$backup/candidate" || return 1
+    if [[ -f $ssh_socket_dropin ]]; then
+        cp --preserve=all -- "$ssh_socket_dropin" "$backup/original/ssh.socket.conf" || return 1
+    fi
+    printf '[Socket]\nListenStream=\n%s\n' "$streams" > "$backup/candidate/ssh.socket.conf" || return 1
+    awk '{ for (i = 1; i < NF; i += 2) { sub(/^.*:/, "", $i); print $i } }' <<< "$listeners" | sort -u
+}
+
 validate_ssh_listeners() {
     local port=$1 previous=$2 old status endpoints
     endpoints=$(ssh_listen_endpoints "$port") || return 1

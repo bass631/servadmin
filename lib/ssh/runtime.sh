@@ -3,6 +3,7 @@
 ssh_dir=/etc/ssh
 state_dir=/run/server-admin
 backup_root=/var/backups
+ssh_socket_dropin=/etc/systemd/system/ssh.socket.d/99-servadmin-port.conf
 
 write_ssh_files() {
     local backup=$1 version=$2 source relative destination temporary
@@ -20,11 +21,34 @@ write_ssh_files() {
     done
 }
 
+write_ssh_socket() {
+    local backup=$1 version=$2 source temporary
+    [[ -f $backup/candidate/ssh.socket.conf ]] || return 0
+    source=$backup/$version/ssh.socket.conf
+    if [[ $version == original && ! -f $source ]]; then
+        rm -f -- "$ssh_socket_dropin"
+        return
+    fi
+    mkdir -p -- "${ssh_socket_dropin%/*}" || return 1
+    temporary=$(mktemp "$ssh_socket_dropin.XXXXXX") || return 1
+    if ! cp --preserve=all -- "$source" "$temporary" ||
+       ! mv -Tf -- "$temporary" "$ssh_socket_dropin"; then
+        rm -f -- "$temporary"
+        return 1
+    fi
+}
+
 reload_ssh() {
     local mode=$1 action=$2
     if [[ $mode == socket ]]; then
         if [[ $action == port ]]; then
-            systemctl daemon-reload && systemctl restart ssh.socket || return 1
+            systemctl daemon-reload || return 1
+            if systemctl is-active --quiet ssh.service; then
+                systemctl restart ssh.socket ssh.service
+            else
+                systemctl restart ssh.socket
+            fi
+            return
         fi
         # ssh.service может ожидать подключения через активный ssh.socket.
         if ! systemctl is-active --quiet ssh.service; then
@@ -39,7 +63,8 @@ rollback_ssh() {
     local backup=$1 mode action unit
     [[ -f $state_dir/pending && $(<"$state_dir/pending") == "$backup" ]] || return 0
     read -r mode action unit < "$backup/transaction" || return 1
-    if write_ssh_files "$backup" original && sshd -t && reload_ssh "$mode" "$action"; then
+    if write_ssh_files "$backup" original && write_ssh_socket "$backup" original &&
+       sshd -t && reload_ssh "$mode" "$action"; then
         rm -f -- "$state_dir/pending" || return 1
         printf 'Прежние настройки SSH восстановлены. Копия: %s\n' "$backup"
     else

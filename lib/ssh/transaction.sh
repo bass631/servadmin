@@ -39,6 +39,9 @@ apply_ssh_change() (
     backup=$(mktemp -d "$backup_root/server-admin-ssh.XXXXXX") || return 1
     unit="server-admin-ssh-rollback-${backup##*.}"
     python3 "$ssh_lib/config.py" "$ssh_dir" "$backup" "$action" "$value" || return 1
+    if [[ $mode == socket && $action == port ]]; then
+        previous=$(stage_ssh_socket_port "$backup" "$value") || return 1
+    fi
     cp -- "$ssh_lib/rollback.sh" "$ssh_lib/runtime.sh" "$backup/" &&
     printf '%s %s %s\n' "$mode" "$action" "$unit" > "$backup/transaction" || return 1
     printf '%s\n' "$backup" > "$state_dir/pending" || return 1
@@ -49,6 +52,7 @@ apply_ssh_change() (
     fi
 
     if ! write_ssh_files "$backup" candidate || ! validate_ssh_configuration "$action" "$value" ||
+       ! write_ssh_socket "$backup" candidate ||
        ! reload_ssh "$mode" "$action" ||
        { [[ $action == port ]] && ! wait_for_ssh_port "$value" "$previous"; }; then
         error 'Не удалось применить или проверить настройки SSH.'

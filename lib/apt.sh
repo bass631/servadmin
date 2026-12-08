@@ -9,6 +9,40 @@ upgrade_system() {
     apt-get update && apt-get -y dist-upgrade
 }
 
+show_automatic_updates_status() {
+    local config line value timer_state
+    local periodic=1 interval=0
+    if ! config=$(apt-config shell PERIODIC APT::Periodic::Enable \
+        UNATTENDED APT::Periodic::Unattended-Upgrade); then
+        printf 'Текущий статус: не удалось прочитать настройки APT.\n'
+        return 0
+    fi
+
+    while IFS= read -r line; do
+        value=${line#*=}
+        value=${value#\'}
+        value=${value%\'}
+        case $line in
+            PERIODIC=*) periodic=$value ;;
+            UNATTENDED=*) interval=$value ;;
+        esac
+    done <<< "$config"
+
+    if [[ $periodic =~ ^0+$ || $interval =~ ^0+[smhd]?$ ]]; then
+        printf 'Текущий статус: выключено.\n'
+    elif [[ ! $periodic =~ ^[0-9]+$ || ! $interval =~ ^(always|0*[1-9][0-9]*[smhd]?)$ ]]; then
+        printf 'Текущий статус: не удалось определить по настройкам APT.\n'
+    elif ! command -v unattended-upgrade >/dev/null; then
+        printf 'Текущий статус: настроено в APT, но пакет unattended-upgrades отсутствует.\n'
+    elif ! timer_state=$(systemctl show --property=ActiveState --value apt-daily-upgrade.timer); then
+        printf 'Текущий статус: настроено в APT, состояние таймера неизвестно.\n'
+    elif [[ $timer_state == active ]]; then
+        printf 'Текущий статус: включено.\n'
+    else
+        printf 'Текущий статус: настроено в APT, таймер apt-daily-upgrade.timer неактивен.\n'
+    fi
+}
+
 verify_automatic_updates() {
     local state=$1 config setting
     local -a expected=("UNATTENDED='$state'")

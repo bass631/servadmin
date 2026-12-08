@@ -79,6 +79,7 @@ automatic_updates_menu() {
     local choice
     while true; do
         print_submenu_header 'Автоматическое обновление системы'
+        show_automatic_updates_status
         printf '1. Включить\n2. Отключить\n0. Назад\n'
         read -r -p 'Выбор: ' choice || return 0
         case $choice in

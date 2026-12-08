@@ -199,10 +199,6 @@ install_release() {
         else
             log INFO "Доступен архив для восстановления из $repository ($ref)."
         fi
-        if ! confirm 'Установить обновление?'; then
-            log WARN 'Обновление отменено.'
-            return 0
-        fi
     fi
 
     printf '%s %s\n' "$repository" "$ref" > "$work_dir/source"

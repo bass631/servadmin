@@ -21,7 +21,7 @@ curl -fsSL https://raw.githubusercontent.com/bass631/servadmin/develop/install.s
 
 `servadmin info` - основные команды без прав администратора.
 
-`sudo servadmin update` - проверка и установка обновлений утилиты.
+`sudo servadmin update` проверяет и устанавливает обновления утилиты автоматически.
 
 `sudo servadmin uninstall` - удаление утилиты. Настройки системы, пользователи, SSH-ключи и резервные копии SSH сохраняются.
 

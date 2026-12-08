@@ -42,10 +42,17 @@ reload_ssh() {
     local mode=$1 action=$2
     if [[ $mode == socket ]]; then
         if [[ $action == port ]]; then
+            printf '%s\n' 'SSH: systemctl daemon-reload' >&2
             systemctl daemon-reload || return 1
             if systemctl is-active --quiet ssh.service; then
+                if [[ $(systemctl show --property=KillMode --value ssh.service) != process ]]; then
+                    printf '%s\n' 'Перезапуск ssh.service может завершить текущие SSH-сеансы. Для перезапуска требуется KillMode=process.' >&2
+                    return 1
+                fi
+                printf '%s\n' 'SSH: systemctl restart ssh.socket ssh.service' >&2
                 systemctl restart ssh.socket ssh.service
             else
+                printf '%s\n' 'SSH: systemctl restart ssh.socket' >&2
                 systemctl restart ssh.socket
             fi
             return
@@ -55,6 +62,14 @@ reload_ssh() {
             systemctl is-active --quiet ssh.socket
             return
         fi
+    fi
+    if [[ $action == port ]]; then
+        if [[ $(systemctl show --property=KillMode --value ssh.service) == process ]]; then
+            printf '%s\n' 'SSH: systemctl restart ssh.service' >&2
+            systemctl restart ssh.service
+            return
+        fi
+        printf '%s\n' 'SSH: systemctl reload ssh.service (для перезапуска с сохранением сеансов требуется KillMode=process)' >&2
     fi
     systemctl reload ssh.service
 }

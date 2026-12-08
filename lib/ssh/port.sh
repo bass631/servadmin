@@ -95,6 +95,8 @@ wait_for_ssh_port() {
         validate_ssh_listeners "$port" "$previous" >/dev/null && return 0
         sleep 1
     done
+    error "Новый TCP-порт $port не подтверждён или SSH продолжает слушать прежний порт."
+    ss -H -ltnp "sport = :$port" >&2
     return 1
 }
 
